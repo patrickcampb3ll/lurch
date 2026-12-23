@@ -23,7 +23,7 @@
 A signed promise from the company:
 
 - **Profits:** your share of every profit paid out to the owners.
-- **A sale:** your share of the price, above what the company was worth on the day of your agreement.
+- **A sale:** your share of the price, above what the company was worth on the day your plots went in the ledger.
 - **Real shares** if the company becomes a corporation.
 
 Until then you don't own a piece of the company, and there's no vote. You can't sell a plot, but your heirs can inherit it, and it stays yours when you stop contributing. Payments are taxed as income. It may turn out to be worth nothing.

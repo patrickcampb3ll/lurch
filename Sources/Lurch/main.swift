@@ -59,7 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         [.ignore],
         [.stopIt, .allow, .showInFinder], [.showInFinder, .allow], [.allowOnce, .refuse], [.allow, .putBack],
         [.allow, .secure], [.allow, .quitApp], [.allow, .clearIt],
-        [.allow], [.allow, .showMe], [.ignore, .showMe],
+        [.allow], [.allow, .showMe], [.ignore, .showMe], [.ignore, .updateLurch],
         [.activityMonitor, .quitApp, .ignore], [.activityMonitor, .ignore],
     ]
     private static func category(_ a: [Action]) -> String { a.map(\.rawValue).sorted().joined(separator: "|") }
@@ -126,6 +126,28 @@ enum TestHooks {
                     left -= 1
                     engine.perform(wanted, issueID: i.id)
                 }
+            }
+        }
+        // Tells what to do by a file in the test's folder, once for each word.
+        if let own = Switch.text("supportDir"), Switch.isOn("obey") {
+            Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { _ in
+                let order = own + "/order"
+                guard let w = try? String(contentsOfFile: order, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines), !w.isEmpty else { return }
+                try? "".write(toFile: order, atomically: false, encoding: .utf8)
+                switch w {
+                case "freeze": engine.freezer.freeze()
+                case "thaw": engine.freezer.thaw()
+                case "undo": if let c = engine.keeper.copies.last(where: { $0.agent != nil }) { engine.keeper.goBack(to: c) }
+                case "clear": engine.say(nil)
+                case "quit": NSApp.terminate(nil)
+                default: if w.hasPrefix("update ") { engine.update(to: String(w.dropFirst(7))) }
+                }
+            }
+            Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { _ in try? [engine.keeper.said, engine.message].compactMap { $0 }.joined(separator: "\n").write(toFile: own + "/said", atomically: true, encoding: .utf8) }
+        }
+        if let path = Switch.text("renderUndo") {
+            Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in
+                MainActor.assumeIsolated { render(UndoView(keeper: engine.keeper).frame(width: 560, height: 420), to: path) }
             }
         }
         if let path = Switch.text("renderTimeline") {

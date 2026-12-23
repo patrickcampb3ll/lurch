@@ -15,7 +15,7 @@ public enum Copies {
 
     /// The project a working folder belongs to, or nil when it's no place to copy: home itself, Documents, Library, hidden settings.
     public static func project(of cwd: String, home: String, isProject: (String) -> Bool) -> String? {
-        let cwd = (cwd as NSString).standardizingPath
+        let cwd = (cwd as NSString).standardizingPath, home = (home as NSString).standardizingPath
         guard cwd.hasPrefix(home + "/") else { return nil }
         let parts = cwd.dropFirst(home.count + 1).split(separator: "/").map(String.init)
         guard let first = parts.first, !first.hasPrefix("."), !["Library", "Applications"].contains(first) else { return nil }

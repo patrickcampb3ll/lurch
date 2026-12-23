@@ -99,7 +99,7 @@ public struct Finding: Equatable {
 }
 
 public enum Rules {
-    static let shells: Set<String> = ["sh", "bash", "zsh", "dash", "ksh", "tcsh", "csh", "fish"]
+    public static let shells: Set<String> = ["sh", "bash", "zsh", "dash", "ksh", "tcsh", "csh", "fish"]
     static let interpreters: Set<String> = shells.union(["osascript", "python", "python3", "perl", "ruby", "node", "php"])
     static let fetchers: Set<String> = ["curl", "wget", "nscurl", "base64"]
     static let documentApps: Set<String> = ["Mail", "Messages", "Preview", "Microsoft Word", "Microsoft Excel",

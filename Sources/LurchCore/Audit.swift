@@ -198,7 +198,7 @@ public enum Audit {
         }
         if let mine = s.lurch.flatMap(Version.init), let new = b.lurch, let v = Version(new), mine < v {
             found.append(finding(.update, "Lurch", "There is a newer Lurch", "Version \(new) is out. This is \(s.lurch ?? "").",
-                "Show Me opens the download page. Drag the new one over the old one, then open it.", "lurch|\(new)"))
+                "Update downloads it, makes sure it was signed by Lurch's maker and checked by Apple, and opens it in place of this one.", "lurch|\(new)"))
         }
         if !s.gatekeeper {
             found.append(finding(.protection, "Gatekeeper", "macOS isn't checking new apps", "Gatekeeper, which stops unknown apps from opening, is off.",

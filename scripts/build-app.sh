@@ -18,11 +18,13 @@ cat > "$app/Contents/Info.plist" <<P
 <key>CFBundleName</key><string>Lurch</string>
 <key>CFBundleExecutable</key><string>Lurch</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.12</string>
-<key>CFBundleVersion</key><string>13</string>
+<key>CFBundleShortVersionString</key><string>0.13</string>
+<key>CFBundleVersion</key><string>14</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>LSUIElement</key><true/>
+<key>NSDocumentsFolderUsageDescription</key><string>Lurch copies the projects your agents work in, so you can undo what they did.</string>
+<key>NSDesktopFolderUsageDescription</key><string>Lurch copies the projects your agents work in, so you can undo what they did.</string>
 <key>NSDownloadsFolderUsageDescription</key><string>Lurch looks for unfinished downloads before it restarts Chrome.</string>
 </dict></plist>
 P

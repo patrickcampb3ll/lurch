@@ -40,6 +40,9 @@ final class Engine: ObservableObject {
     let office: Office
     let chronicle: Chronicle
     let gate: Gatekeeper
+    let freezer: Freezer
+    let keeper: Keeper
+    private let updater: Updater
     private let scout: Scout
     var onWish: ((String, String, Issue) -> Void)?
     private let queue = DispatchQueue(label: "watch")
@@ -91,6 +94,9 @@ final class Engine: ObservableObject {
         scout = Scout(folder: folder)
         gate = Gatekeeper(folder: folder, sentry: sentry)
         office = Office(folder: folder)
+        freezer = Freezer(folder: folder, sentry: sentry)
+        keeper = Keeper(folder: folder, home: Gatekeeper.home, freezer: freezer)
+        updater = Updater(folder: folder)
         chronicle = Chronicle(folder: folder)
         history = History(file: folder.appendingPathComponent("history.jsonl"))
         memoFile = folder.appendingPathComponent("memo.json")
@@ -102,6 +108,10 @@ final class Engine: ObservableObject {
 
     func start() {
         // Without this macOS slows our timer down, and gaps look like sleep.
+        if let v = UserDefaults.standard.string(forKey: "updatedTo"), Switch.text("supportDir") == nil {
+            UserDefaults.standard.removeObject(forKey: "updatedTo")
+            if v == Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String { queue.async { self.deed("I'm version \(v) now.", name: "Lurch") } }
+        }
         activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep,
                                                          reason: "Watching for busy apps")
         let t = DispatchSource.makeTimerSource(queue: queue)
@@ -137,13 +147,14 @@ final class Engine: ObservableObject {
         }
         scout.start()
         sentry.onDeeds = { [weak self] in self?.chronicle.add($0, $1) }
+        sentry.onPlace = { [weak self] in self?.keeper.isAtWork($0, in: $1, session: $2) }
         sentry.onMeddling = { [weak self] in self?.meddled() }
         auditor.onMeddling = { [weak self] in self?.meddled() }
         Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             guard let self else { return }
             let was = office.logIsIntact
             office.check()
-            let changed = chronicle.putBack()
+            let changed = [chronicle.putBack(), keeper.putBackIndex()].contains(true)
             chronicle.save()
             gate.check()
             if office.putBack() || gate.putBack() || changed || (was && !office.logIsIntact) { meddled() }
@@ -226,6 +237,7 @@ final class Engine: ObservableObject {
 
     func stop() {
         chronicle.save()
+        freezer.thawNow()
         queue.sync {
             timer?.cancel()
             memo.save(memoFile)
@@ -466,6 +478,9 @@ final class Engine: ObservableObject {
         case .allowOnce, .refuse:
             gate.decide(issueID, action == .allowOnce)
             finish(issue, action, action == .allowOnce ? "I let it pass." : "I refused it.")
+        case .updateLurch:
+            guard let v = issue.finding?.key.split(separator: "|").last else { return }
+            update(to: String(v))
         case .putBack:
             guard let a = issue.finding?.agent else { return }
             finish(issue, action, gate.set(a, true))
@@ -500,14 +515,35 @@ final class Engine: ObservableObject {
             NSWorkspace.shared.open(app)
             return
         }
-        if f.program == "Lurch", let u = URL(string: "https://github.com/patrickcampb3ll/lurch/releases/latest") {
-            NSWorkspace.shared.open(u)
-            return
-        }
         let page = f.kind.isAboutTheNetwork ? "com.apple.Network-Settings.extension"
             : f.kind == .update || f.key.hasSuffix("auto-updates") ? "com.apple.Software-Update-Settings.extension"
             : "com.apple.settings.PrivacySecurity.extension"
         if let u = URL(string: "x-apple.systempreferences:" + page) { NSWorkspace.shared.open(u) }
+    }
+
+    func freeze() {
+        freezer.freeze { [weak self] n in self?.say(n == 0 ? "No agents are running." : nil) }
+    }
+
+    /// Changes places with a newer version of himself, and opens that.
+    func update(to version: String) {
+        guard !working else { return }
+        // They would go on when he ends.
+        guard freezer.frozen.isEmpty else { return say("Your agents are frozen. Let them go on first, then update.") }
+        working = true; message = "Updating to \(version)…"
+        DispatchQueue.global(qos: .userInitiated).async {
+            do {
+                try self.updater.update(to: version)
+                DispatchQueue.main.async {
+                    UserDefaults.standard.set(version, forKey: "updatedTo")
+                    if Switch.text("supportDir") == nil { Updater.openAgain() }
+                    NSApp.terminate(nil)
+                }
+            } catch {
+                let why = (error as? Updater.Trouble)?.why ?? error.localizedDescription
+                DispatchQueue.main.async { self.working = false; self.message = "Still the old version. \(why)" }
+            }
+        }
     }
 
     func restartChrome() {

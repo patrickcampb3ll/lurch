@@ -6,6 +6,7 @@ struct PanelView: View {
     @ObservedObject var engine: Engine
     @ObservedObject var office: Office
     @ObservedObject var gate: Gatekeeper
+    @ObservedObject var freezer: Freezer
     @AppStorage("trail") private var trail = true
     @AppStorage("scams") private var scams = true
     @AppStorage("onHisOwn") private var onHisOwn = false
@@ -14,8 +15,9 @@ struct PanelView: View {
     @State private var atLogin = SMAppService.mainApp.status == .enabled
 
     private static let timeline = TimelineWindow()
+    private static let undo = UndoWindow()
 
-    init(engine: Engine) { self.engine = engine; office = engine.office; gate = engine.gate }
+    init(engine: Engine) { self.engine = engine; office = engine.office; gate = engine.gate; freezer = engine.freezer }
 
     private let shown = 3
     @State private var height: CGFloat = 300
@@ -28,6 +30,16 @@ struct PanelView: View {
             header.padding(EdgeInsets(top: 6, leading: 16, bottom: 12, trailing: 16))
             ScrollView {
               VStack(alignment: .leading, spacing: 12) {
+                if !freezer.frozen.isEmpty {
+                    HStack {
+                        Image(systemName: "snowflake")
+                        Text("\(freezer.agents.joined(separator: ", ")) \(freezer.agents.count == 1 ? "is" : "are") frozen").font(.callout).fontWeight(.semibold).lineLimit(1)
+                        Spacer()
+                        Button("Let Go") { freezer.thaw() }.controlSize(.small)
+                    }
+                    .padding(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 10))
+                    .background(Style.slab, in: RoundedRectangle(cornerRadius: 6))
+                }
                 ForEach(engine.issues.prefix(shown)) { IssueView(issue: $0, engine: engine, wish: office.wishes[$0.id]) }
                 if engine.issues.count > shown {
                     Text("and \(engine.issues.count - shown) more").font(.caption).foregroundStyle(Style.faint)
@@ -124,7 +136,9 @@ struct PanelView: View {
                 Toggle("Watch for Scams", isOn: $scams)
                 Toggle("Look Up Updates Online", isOn: $online)
                 Divider()
+                if freezer.frozen.isEmpty { Button("Freeze All Agents") { engine.freeze() } } else { Button("Let All Agents Go On") { freezer.thaw() } }
                 Button("What Your Agents Did…") { Self.timeline.show(engine.chronicle) }
+                Button("Undo What an Agent Did…") { Self.undo.show(engine.keeper) }
                 Menu("Ask Me First") {
                     ForEach(gate.choices, id: \.agent) { p in
                         Toggle(p.agent, isOn: Binding(get: { gate.on.contains(p.agent) }, set: { engine.say(gate.set(p.agent, $0)) }))

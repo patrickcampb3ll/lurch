@@ -15,6 +15,7 @@ public enum Action: String {
     case putBack = "Put It Back"
     case secure = "Secure My Account"
     case clearIt = "Clear It"
+    case updateLurch = "Update"
 }
 
 public enum Culprit: Equatable {
@@ -95,7 +96,7 @@ public struct Alert {
         case .takeover: return [.allow, .showMe]
         case .memory, .intercepted, .router, .hosts, .extensions: return [.allow]
         case .certificate, .proxy, .dns, .protection: return [.allow, .showMe]
-        case .update: return f.program == "Google Chrome" ? [.ignore, .restartChrome] : [.ignore, .showMe]
+        case .update: return [.ignore, f.program == "Google Chrome" ? .restartChrome : f.program == "Lurch" ? .updateLurch : .showMe]
         default: return [.allow, .showInFinder, .stopIt]
         }
     }

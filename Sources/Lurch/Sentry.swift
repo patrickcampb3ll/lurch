@@ -33,6 +33,7 @@ final class Sentry {
     var onDeeds: (([Deed], [(site: String, by: Deed)]) -> Void)?
     var onMeddling: (() -> Void)?       // something else wrote in his files
     var onSummary: ((Summary) -> Void)?
+    var onPlace: ((_ agent: String, _ folder: String, _ session: String) -> Void)?      // where agents work
 
     private let queue = DispatchQueue(label: "sentry", qos: .utility)
     private let file: KeptFile
@@ -167,6 +168,48 @@ final class Sentry {
         }
     }
 
+    private func tellPlace(_ pid: Int32) {
+        guard let s = seen[pid], let agent = s.isAgent ?? s.agent, let session = s.isAgent == nil ? s.session : s.program.id.key else { return }
+        let place = Self.workingFolder(pid)
+        if !place.isEmpty { onPlace?(agent, place, session) }
+    }
+
+    /// Every agent and all it started, and the shells they were typed into: those first, or they would take the
+    /// window back from an agent that stands still. Not for the main thread.
+    func workers() -> [Freezer.Held] {
+        queue.sync {
+            let list = Self.list(), all = Dictionary(list.map { ($0.id.pid, $0) }, uniquingKeysWith: { a, _ in a })
+            let own = Switch.text("supportDir").map { URL(fileURLWithPath: $0).deletingLastPathComponent().resolvingSymlinksInPath().path }
+            // A test may only stop what it started itself.
+            func may(_ pid: Int32) -> Bool {
+                guard pid > 1, pid != getpid() else { return false }
+                return own.map { o in [Self.path(pid), Self.workingFolder(pid)].contains { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path.hasPrefix(o) } } ?? true
+            }
+            func name(_ pid: Int32) -> String {
+                let path = Self.path(pid), (maker, team) = self.maker(pid, path)
+                return Agents.name(of: Program(id: all[pid]!.id, ppid: all[pid]!.ppid, group: all[pid]!.group, path: path, arguments: Self.arguments(pid), maker: maker, team: team)) ?? ""
+            }
+            var agent: [Int32: String] = [:], order: [Int32] = []
+            for p in list where may(p.id.pid) {
+                if let s = seen[p.id.pid], s.program.id == p.id { if let a = s.isAgent ?? s.agent { agent[p.id.pid] = a; order.append(p.id.pid) } }
+                else { let n = name(p.id.pid); if !n.isEmpty { agent[p.id.pid] = n; order.append(p.id.pid) } }     // came just now
+            }
+            var above: [Int32] = [], i = 0
+            for pid in order {
+                var next = all[pid]!.ppid
+                while let p = all[next], agent[next] == nil, may(next), Rules.shells.contains((Self.path(next) as NSString).lastPathComponent) { if !above.contains(next) { above.insert(next, at: 0) }; next = p.ppid }
+            }
+            while i < order.count {
+                for c in list where c.ppid == order[i] && agent[c.id.pid] == nil && may(c.id.pid) { agent[c.id.pid] = agent[order[i]]; order.append(c.id.pid) }
+                i += 1
+            }
+            // Whoever started something comes before it.
+            func depth(_ pid: Int32) -> Int { var n = 0, p = all[pid]?.ppid ?? 0; while p > 1, n < 50 { n += 1; p = all[p]?.ppid ?? 0 }; return n }
+            return (above.filter { agent[$0] == nil }.map { ($0, nil) } + order.map { ($0, depth($0)) }.sorted { $0.1 < $1.1 }.map { ($0.0, agent[$0.0]) })
+                .map { Freezer.Held(pid: $0.0, start: all[$0.0]!.id.start, agent: $0.1) }
+        }
+    }
+
     private func save() {
         if let d = try? JSONEncoder().encode(state) { file.write(d) }
     }
@@ -198,6 +241,8 @@ final class Sentry {
             fresh.append(program)
         }
         judge(fresh, now)
+        for p in fresh { tellPlace(p.id.pid) }
+        if ticks % 60 == 5 { seen.filter { $0.value.isAgent != nil }.keys.forEach(tellPlace) }
         shadow.follow(seen.filter { $0.value.isAgent != nil || $0.value.agent != nil }.map(\.key))
         for (pid, s) in seen where s.isAgent != nil || s.agent != nil { lookAtConnections(pid) }
         if !deeds.isEmpty || !reached.isEmpty {
@@ -278,6 +323,7 @@ final class Sentry {
         let old = seen[s.id.pid].flatMap { $0.program.id == s.id ? $0 : nil }
         seen[s.id.pid] = Seen(program: program, at: old?.at ?? now, agent: old?.agent, session: old?.session, folder: s.folder, isAgent: Agents.name(of: program))
         judge([program], now, folder: s.folder)
+        tellPlace(s.id.pid)
         guard seen[s.id.pid]?.agent != nil, seen[s.id.pid]?.named.isEmpty == true, !Rules.isShell(program) else { return }
         for wait in [0.05, 0.3] { queue.asyncAfter(deadline: .now() + wait) { [weak self] in self?.lookAtConnections(s.id.pid) } }
     }
@@ -468,10 +514,14 @@ final class Sentry {
 
     /// The name of the folder a program works in, without the way to it.
     static func folder(_ pid: Int32) -> String {
+        let path = workingFolder(pid)
+        return path == NSHomeDirectory() ? "Home" : path == "/" ? "" : (path as NSString).lastPathComponent
+    }
+
+    static func workingFolder(_ pid: Int32) -> String {
         var i = proc_vnodepathinfo()
         guard proc_pidinfo(pid, PROC_PIDVNODEPATHINFO, 0, &i, Int32(MemoryLayout<proc_vnodepathinfo>.size)) > 0 else { return "" }
-        let path = withUnsafeBytes(of: &i.pvi_cdir.vip_path) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
-        return path == NSHomeDirectory() ? "Home" : path == "/" ? "" : (path as NSString).lastPathComponent
+        return withUnsafeBytes(of: &i.pvi_cdir.vip_path) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
     }
 
     static func readsFromPipe(_ pid: Int32) -> Bool {

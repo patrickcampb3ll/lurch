@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lurch, a watchman for your Mac</title>
+<meta name="description" content="A Mac menu bar app that watches every program that runs, and tells you when one behaves like malware.">
+<link rel="icon" href="icon.png">
+<style>
+:root { color-scheme: dark; --soil: #0c0d11; --slab: #16181d; --line: #2a2d34; --text: #dcdcd8; --faint: #989a9e; --blood: #a8332c; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--soil); color: var(--text); font: 18px/1.6 -apple-system, "Helvetica Neue", sans-serif; }
+main { max-width: 1040px; margin: 0 auto; padding: 72px 24px 48px; }
+h1, h2 { font-family: "New York", ui-serif, Georgia, serif; font-weight: 400; line-height: 1.15; text-wrap: balance; }
+h1 { font-size: clamp(38px, 6vw, 60px); margin: 0 0 20px; }
+h2 { font-size: 30px; margin: 0 0 20px; }
+p { margin: 0 0 16px; max-width: 62ch; }
+a { color: inherit; text-underline-offset: 3px; }
+a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+.top { display: grid; grid-template-columns: 1fr 330px; gap: 64px; align-items: start; }
+.name { display: flex; align-items: center; gap: 12px; font: 22px "New York", ui-serif, Georgia, serif; letter-spacing: 3px; margin-bottom: 48px; }
+.name img { width: 44px; height: 44px; }
+img.panel { width: 100%; max-width: 330px; height: auto; display: block; border: 1px solid var(--line); border-radius: 10px; }
+.get { display: inline-block; margin: 12px 0; padding: 12px 22px; background: var(--text); color: var(--soil); border-radius: 6px; text-decoration: none; font-weight: 600; }
+.small, footer { color: var(--faint); font-size: 15px; }
+section { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 40px; }
+dl { display: grid; grid-template-columns: 1fr 1fr; gap: 28px 48px; margin: 0; }
+dt { font-weight: 600; } dd { margin: 4px 0 0; color: var(--faint); }
+footer { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 24px; }
+@media (max-width: 800px) { .top, dl { grid-template-columns: 1fr; } .top { gap: 40px; } main { padding-top: 40px; } .name { margin-bottom: 32px; } }
+</style>
+</head>
+<body>
+<main>
+<div class="top">
+  <div>
+    <div class="name"><img src="icon.png" alt="">Lurch</div>
+    <h1>He watches every program on your Mac.</h1>
+    <p>Lurch lives in the menu bar. When a program behaves like malware, or someone may be listening on your network, he tells you in plain words and lets you decide.</p>
+    <a class="get" href="https://github.com/patrickcampb3ll/lurch-app/releases/latest/download/Lurch.dmg">Download for Mac</a>
+    <p class="small">Free. macOS 13 or later, Apple silicon and Intel. Checked by Apple for malicious software.</p>
+  </div>
+  <img class="panel" src="alert.png" width="330" alt="Lurch's panel with a warning that something may be posing as your router">
+</div>
+<section>
+  <h2>What he tells you about</h2>
+  <dl>
+    <div><dt>Suspicious programs</dt><dd>Unsigned programs in temporary folders, impostors with the name of a part of macOS, and programs changed after they were signed.</dd></div>
+    <div><dt>Web pages and documents that break out</dt><dd>Chrome, Mail or a document app starting a script, and commands you were told to paste into Terminal.</dd></div>
+    <div><dt>Password theft</dt><dd>Fake password windows, and programs that copy your keychain.</dd></div>
+    <div><dt>Someone in the middle</dt><dd>Secure connections that were opened on the way, another device posing as your router, and redirected websites.</dd></div>
+    <div><dt>Chrome extensions</dt><dd>New ones that can read every page, and ones that gain powers after an update.</dd></div>
+    <div><dt>Missing updates</dt><dd>When macOS or Chrome is behind, and whether attackers are using new flaws in them.</dd></div>
+  </dl>
+</section>
+<section>
+  <h2>What he can’t do</h2>
+  <p>Lurch adds to the protection built into macOS and doesn’t replace it, so leave that on. He sees a program just after it starts and can’t block it beforehand. A program that is over in less than a second can slip past, and so can malware that behaves like an ordinary signed app. He doesn’t scan files or look inside web pages.</p>
+</section>
+<section>
+  <h2>Privacy</h2>
+  <p>Nothing about you or your Mac is sent anywhere. There is no account and no tracking. Once a day, and when you join a network, Lurch downloads public lists from Google, Apple and CISA, the US cybersecurity agency. You can turn that off.</p>
+</section>
+<footer>Lurch 0.4 · <a href="https://github.com/patrickcampb3ll/lurch-app/issues">Report a problem</a></footer>
+</main>
+</body>
+</html>

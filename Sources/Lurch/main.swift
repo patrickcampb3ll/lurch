@@ -58,6 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         [.restartChrome, .stopTab, .ignore], [.stopTab, .ignore], [.restartChrome, .ignore],
         [.ignore],
         [.stopIt, .allow, .showInFinder], [.showInFinder, .allow], [.allowOnce, .refuse], [.allow, .putBack],
+        [.allow, .secure], [.allow, .quitApp], [.allow, .clearIt],
         [.allow], [.allow, .showMe], [.ignore, .showMe],
         [.activityMonitor, .quitApp, .ignore], [.activityMonitor, .ignore],
     ]

@@ -43,6 +43,12 @@ Tools (MCP servers) and hooks are read from the settings files of Claude, Claude
 - **Extensions** are read from Chrome's preferences, for all profiles.
 - **Updates** come from Google's version history, counting only versions given to everyone, Apple's update list, and CISA's Known Exploited Vulnerabilities, counting only recent flaws added in the last 30 days.
 
+## Scams
+
+The rules are in `Scams.swift`, the looking in `Scout.swift`. A page is fake when its address has a company's name, or something that looks like it, in a place the company doesn't own: `facebook-login.example`, `facebook.com.appeal.example`. The addresses come from the end of Chrome's session file, a few seconds after a page opens, and from its history, which also has the titles. Both are only read. Copied text is looked at when a browser is in front, and never if macOS would ask first. Chrome doesn't let other apps open its settings, so for those Lurch says where to click.
+
+`scripts/check-scams.sh` plays all of it on a throwaway Chrome.
+
 ## Busy and bloated apps
 
 Every 30 seconds Lurch reads the list of processes with `ps`, and each one's memory from the system.

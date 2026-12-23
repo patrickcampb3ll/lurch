@@ -301,17 +301,20 @@ final class Auditor: NSObject, URLSessionDelegate {
                     let reasons = e["disable_reasons"]
                     if (reasons as? [Any])?.isEmpty == false || (reasons as? Int ?? 0) != 0 || e["state"] as? Int == 0 { off.insert(id); continue }
                     var manifest = e["manifest"] as? [String: Any]
-                    if manifest == nil, let path = e["path"] as? String, let d = fm.contents(atPath: path + "/manifest.json") {
+                    if manifest == nil, let path = e["path"] as? String, let d = fm.contents(atPath: (path.hasPrefix("/") ? path : base.path + "/Extensions/" + path) + "/manifest.json") {
                         manifest = try? JSONSerialization.jsonObject(with: d) as? [String: Any]
                     }
                     let rights = (e["active_permissions"] ?? e["granted_permissions"]) as? [String: Any] ?? [:]
                     let hosts = (rights["explicit_host"] as? [String] ?? []) + (rights["scriptable_host"] as? [String] ?? [])
                     let api = (rights["api"] as? [Any] ?? []).compactMap { $0 as? String }
                     let name = manifest?["name"] as? String ?? id
-                    on[id] = ExtensionFacts(id: id, name: name.hasPrefix("__MSG_") ? id : name,
+                    let changes = manifest?["chrome_settings_overrides"] as? [String: Any] ?? [:], pages = manifest?["chrome_url_overrides"] as? [String: Any] ?? [:]
+                    var facts = ExtensionFacts(id: id, name: name.hasPrefix("__MSG_") ? id : name,
                         fromStore: e["from_webstore"] as? Bool ?? false,
                         readsEverything: hosts.contains { ["<all_urls>", "*://*/*", "http://*/*", "https://*/*"].contains($0) },
                         powers: api.compactMap { powers[$0] }.sorted())
+                    facts.takes = [(changes["search_provider"] != nil, "your searches"), (changes["homepage"] != nil || changes["startup_pages"] != nil, "your home page"), (pages["newtab"] != nil, "new tabs")].filter(\.0).map(\.1)
+                    on[id] = facts
                 }
             }
         }

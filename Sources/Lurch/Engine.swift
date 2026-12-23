@@ -40,6 +40,7 @@ final class Engine: ObservableObject {
     let office: Office
     let chronicle: Chronicle
     let gate: Gatekeeper
+    private let scout: Scout
     var onWish: ((String, String, Issue) -> Void)?
     private let queue = DispatchQueue(label: "watch")
     private let cpu: CPUWatch
@@ -66,7 +67,7 @@ final class Engine: ObservableObject {
     init() {
         let d = UserDefaults.standard
         d.register(defaults: ["every": 30.0, "window": 180.0, "cpuLimit": 50.0, "appShare": 0.5,
-                              "settle": 600.0, "onHisOwn": d.bool(forKey: "dailyRestart"), "notify": true, "online": true, "trail": true])     // dailyRestart: 0.1
+                              "settle": 600.0, "onHisOwn": d.bool(forKey: "dailyRestart"), "notify": true, "online": true, "trail": true, "scams": true])     // dailyRestart: 0.1
         var rules = CPUWatch.Rules()
         rules.every = max(1, d.double(forKey: "every"))
         rules.window = d.double(forKey: "window")
@@ -87,6 +88,7 @@ final class Engine: ObservableObject {
                 .appendingPathComponent("Lurch")
         sentry = Sentry(folder: folder)
         auditor = Auditor(folder: folder)
+        scout = Scout(folder: folder)
         gate = Gatekeeper(folder: folder, sentry: sentry)
         office = Office(folder: folder)
         chronicle = Chronicle(folder: folder)
@@ -120,6 +122,20 @@ final class Engine: ObservableObject {
             self?.queue.async { self?.post(issue, kind: "security", detail: f.title, news: news) }
         }
         auditor.start()
+        scout.onGone = gone
+        scout.onMeddling = { [weak self] in self?.meddled() }
+        scout.onFinding = { [weak self] f, news in
+            guard let self else { return }
+            if UserDefaults.standard.bool(forKey: "onHisOwn"), Autonomy.answer(to: f) == .stop, scout.clear(f) {
+                let text = Autonomy.said(f)
+                settled[text] = f
+                return queue.async { self.deed(text, name: "Clipboard", tell: true) }
+            }
+            // No address goes into the history: only the title.
+            let issue = Issue(id: f.key, alert: .security(f), proc: nil, appPath: f.kind == .fakeWarning ? "/Applications/Google Chrome.app" : nil, name: f.program, finding: f)
+            queue.async { self.post(issue, kind: "security", detail: f.title, news: news) }
+        }
+        scout.start()
         sentry.onDeeds = { [weak self] in self?.chronicle.add($0, $1) }
         sentry.onMeddling = { [weak self] in self?.meddled() }
         auditor.onMeddling = { [weak self] in self?.meddled() }
@@ -454,7 +470,13 @@ final class Engine: ObservableObject {
             guard let a = issue.finding?.agent else { return }
             finish(issue, action, gate.set(a, true))
         case .showMe:
-            issue.finding.map(Self.showSettings)
+            if let f = issue.finding, f.kind == .takeover { message = Scout.lead(f.help ?? "") } else { issue.finding.map(Self.showSettings) }
+        case .secure:
+            if let h = issue.finding?.help { Scout.open(h) }
+            finish(issue, action, "Change your password there.")
+        case .clearIt:
+            guard let f = issue.finding else { return }
+            finish(issue, action, scout.clear(f) ? "It's off the clipboard." : "Something else was copied since, so I left it.")
         case .showInFinder:
             if let s = issue.show { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: s)]) }
         case .stopIt:
@@ -469,6 +491,7 @@ final class Engine: ObservableObject {
     private func allow(_ f: Finding) {
         if f.kind == .memory { return }
         if f.kind == .gateGone { if let a = f.agent { gate.accept(a, false) }; return }
+        if f.kind.isAScam { return scout.allow(f) }
         f.kind.isAboutAProgram ? sentry.allow(f) : auditor.allow(f)
     }
 

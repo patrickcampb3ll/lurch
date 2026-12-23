@@ -9,6 +9,7 @@ Needs Xcode 15 or later. There are no other dependencies.
     scripts/check-audit.sh      # network, extension and update alerts, with made-up facts
     scripts/check-admin.sh      # the admin agent, an impostor, and changed files
     scripts/check-gate.sh       # an agent that asks first, tricked in several ways
+    scripts/check-scams.sh      # fake pages, pasted tricks and a hijacked Chrome
     scripts/check-shadow.sh     # how many very short programs of an agent are seen
     scripts/release.sh          # signs, has Apple check it, and makes the disk image to share
     scripts/package.sh          # dist/Lurch-<version>.dmg for sharing

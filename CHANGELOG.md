@@ -1,5 +1,16 @@
 # Changes
 
+## 0.12
+
+- **Watch for Scams**, for whoever you look after. On at first, and in the gear menu to turn off.
+  - Fake Facebook, bank and other sign-in pages in Chrome, with a button that leads to the real place to secure the account.
+  - Fake virus warnings with a number to call.
+  - "Paste this" tricks: commands and scripts copied from a web page. With **Act on His Own**, a command that hides what it does is taken off the clipboard at once.
+  - Chrome taken over: another search engine, start page or new tab page, extra search bars, sites that may send notifications, forced settings, or Chrome's own warnings switched off.
+  - Remote control apps such as AnyDesk and TeamViewer, which phone scammers ask for.
+- Tells you when any program goes for the files that keep you signed in to Chrome, not only when an agent does.
+- Reads names of store extensions properly.
+
 ## 0.11
 
 - Alerts are one short line. Click one for the details and the other buttons.

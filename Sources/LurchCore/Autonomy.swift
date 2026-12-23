@@ -9,6 +9,7 @@ public enum Autonomy {
         // No honest program does these, and stopping it loses nothing that can't be started again.
         case .impostor, .passwordTrap, .passwordTheft: return .stop
         // An agent building and trying its own programs, or an app from a known maker that adds itself at login.
+        case .badPaste where f.isClear: return .stop
         case .oddPlace where f.agent != nil: return .note
         case .startup where f.isMild: return .note
         default: return .ring
@@ -28,6 +29,7 @@ public enum Autonomy {
         case .passwordTrap: return "Stopped a fake password window."
         case .passwordTheft: return "Stopped \(name): it was after your passwords."
         case .held: return "Refused \(f.agent ?? "an agent"): a page told it to send out your secrets."
+        case .badPaste: return "Took a dangerous command off the clipboard."
         case .startup: return "Noted: \(name) now starts by itself."
         default: return "Stopped \(name)."
         }

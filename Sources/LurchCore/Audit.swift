@@ -24,6 +24,7 @@ public struct ExtensionFacts: Codable, Equatable {
     public var fromStore: Bool
     public var readsEverything: Bool        // may see every page
     public var powers: [String]             // others worth knowing
+    public var takes: [String]?             // "your searches", "new tabs"; nil in what older versions kept
     public init(id: String, name: String, fromStore: Bool, readsEverything: Bool, powers: [String]) {
         self.id = id; self.name = name; self.fromStore = fromStore; self.readsEverything = readsEverything; self.powers = powers
     }
@@ -157,6 +158,10 @@ public enum Audit {
             if !e.fromStore, known?[e.id] != e {
                 return finding(.extensions, e.name, "A Chrome extension skipped the store", "“\(e.name)” was not installed from the Chrome Web Store.",
                     "Developers do this on purpose. If you didn't, remove it: in Chrome, choose Window > Extensions.", "side|\(e.id)")
+            }
+            if let known, let takes = e.takes, !takes.isEmpty, known[e.id].map({ $0.takes?.isEmpty ?? false }) ?? true {
+                return finding(.extensions, e.name, "\(e.name) took over \(takes.joined(separator: " and "))", "This extension now decides what you see there.",
+                    "Free downloads often bring these along. If you didn't want it, remove it: in Chrome, choose Window > Extensions.", "takes|\(e.id)|\(takes.joined(separator: ","))")
             }
             guard let known, e.readsEverything else { return nil }
             let can = "It can read and change every page you visit" + (e.powers.isEmpty ? "." : ", and use: \(e.powers.joined(separator: ", ")).")

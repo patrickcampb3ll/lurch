@@ -90,6 +90,19 @@ Lurch checks how the Mac is connected every 15 seconds, and tells you when:
 
 Work networks, VPNs and ad blockers do some of these on purpose; choose **Allow** for those. An attack with a certificate your Mac doesn't trust is stopped by the browser itself, so he doesn't report it.
 
+## Scams
+
+Most hijacked accounts aren't hacked. Someone is tricked. **Watch for Scams** looks for the usual ways:
+
+- **A fake sign-in page** for Facebook, a bank, Apple and others, judged by its address. **Secure My Account** opens the real company's page.
+- **A fake virus warning** with a phone number.
+- **"Copy and paste this":** a command for Terminal, or a script that would use your Facebook while you're signed in.
+- **Chrome taken over:** a different search engine, start page or new tab page, an extension that brings its own search bar, a site that may now send notifications, or settings forced on Chrome.
+- **A remote control app** starting. Phone scammers ask for one; your bank never does.
+- **A program that goes for the files that keep you signed in.**
+
+Pages and settings are watched in Chrome only; copied text also in Safari and other browsers. A warning can come a few seconds after the page opens. He goes by the address and title and doesn't look inside pages, so he can't see a trap on facebook.com itself, or a fake page whose address gives nothing away. Incognito windows are left alone.
+
 ## Chrome extensions
 
 He tells you when a new extension can read every page, when one gains powers after an update, and when one didn't come from the Chrome Web Store. He judges what an extension is allowed to do, not what it does.
@@ -147,6 +160,8 @@ Lurch sends nothing about you or your Mac. Once a day, and when you join a netwo
 His history stays on your Mac for 90 days and holds program names, numbers and what kind of alert it was, never tab titles, addresses or what a program was told to do. The timeline of your agents is kept for a week, and **Clear** empties it. The places each agent has been are kept for 30 days. What you allowed is kept with the program's location. Before a Chrome restart he keeps one spare copy of Chrome's own session files, which do contain your tabs, in the same folder. The previous copy goes to the Trash.
 
 With **Ask Me First**, he is told what the agent wants to do, decides on this Mac, and forgets it; only the kind of action goes into his history. To find a likely cause he reads the end of the agent's session record. The alert names the page or file, and nothing from the record is kept or sent.
+
+For **Watch for Scams** he reads the addresses and titles of pages Chrome has just opened, and what you copy in a browser, compares them on this Mac and forgets them. Text that a password manager marks as secret is never read. Sites that may send notifications, and pages you allow, are kept only as fingerprints; your search engine and start page are kept by name.
 
 He also reads the settings files of those agents, to see their tools. He keeps the name of each tool and of the program it runs, and a fingerprint to notice changes, never the keys that may be in there.
 

@@ -7,6 +7,7 @@ struct PanelView: View {
     @ObservedObject var office: Office
     @ObservedObject var gate: Gatekeeper
     @AppStorage("trail") private var trail = true
+    @AppStorage("scams") private var scams = true
     @AppStorage("onHisOwn") private var onHisOwn = false
     @AppStorage("online") private var online = true
     @AppStorage("notify") private var notify = true
@@ -120,6 +121,7 @@ struct PanelView: View {
                 Button("Restart Chrome Now") { engine.restartChrome() }
                     .disabled(engine.working || !engine.chromeIsOpen)
                 Toggle("Act on His Own", isOn: $onHisOwn)
+                Toggle("Watch for Scams", isOn: $scams)
                 Toggle("Look Up Updates Online", isOn: $online)
                 Divider()
                 Button("What Your Agents Did…") { Self.timeline.show(engine.chronicle) }

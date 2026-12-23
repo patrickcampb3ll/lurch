@@ -13,6 +13,8 @@ public enum Action: String {
     case allowOnce = "Allow Once"
     case refuse = "Refuse"
     case putBack = "Put It Back"
+    case secure = "Secure My Account"
+    case clearIt = "Clear It"
 }
 
 public enum Culprit: Equatable {
@@ -87,6 +89,10 @@ public struct Alert {
         case .startup, .agentTool: return [.allow, .showInFinder]
         case .held: return [.allowOnce, .refuse]
         case .gateGone: return [.allow, .putBack]
+        case .fakePage: return [.allow, .secure]
+        case .fakeWarning: return [.allow, .quitApp]
+        case .badPaste: return [.allow, .clearIt]
+        case .takeover: return [.allow, .showMe]
         case .memory, .intercepted, .router, .hosts, .extensions: return [.allow]
         case .certificate, .proxy, .dns, .protection: return [.allow, .showMe]
         case .update: return f.program == "Google Chrome" ? [.ignore, .restartChrome] : [.ignore, .showMe]

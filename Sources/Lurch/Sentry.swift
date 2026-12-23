@@ -259,7 +259,8 @@ final class Sentry {
                     if let what = d.secret, let session = seen[p.id.pid]?.session { contacts.touched(what, session: session, now: Date()) }
                 }
             }
-            for f in Rules.check(p, parent: seen[p.ppid]?.program, group: group, helpers: helpers, home: home) {
+            for f in Rules.check(p, parent: seen[p.ppid]?.program, group: group, helpers: helpers, home: agentHome) {
+                if agent != nil, f.key.hasSuffix("|chrome") { continue }        // told above, with the agent's name
                 alert = alert ?? f.title
                 report(agent.map { f.adding("\($0) started it.") } ?? f, p.id, p.path, agent)
             }

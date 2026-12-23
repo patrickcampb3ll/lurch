@@ -34,13 +34,15 @@ public struct Finding: Equatable {
         case tampered, impostor, oddPlace, browserLaunch, passwordTrap, passwordTheft, downloadAndRun, startup
         case agentSecrets, agentTool, agentTheft, memory
         case held, gateGone
+        case fakePage, fakeWarning, badPaste, takeover, remote
         case intercepted, certificate, proxy, router, dns, hosts, extensions, update, protection
 
         /// About one program, and not about how the Mac is set up.
         public var isAboutAProgram: Bool {
             [.tampered, .impostor, .oddPlace, .browserLaunch, .passwordTrap, .passwordTheft, .downloadAndRun, .startup,
-             .agentSecrets, .agentTool, .agentTheft].contains(self)
+             .agentSecrets, .agentTool, .agentTheft, .remote].contains(self)
         }
+        public var isAScam: Bool { [.fakePage, .fakeWarning, .badPaste, .takeover].contains(self) }
         public var isAboutTheNetwork: Bool { [.intercepted, .certificate, .proxy, .router, .dns, .hosts].contains(self) }
     }
     public let kind: Kind
@@ -53,6 +55,8 @@ public struct Finding: Equatable {
     public var agent: String?           // the AI agent that started the program
     public var needles: [String] = []   // names to look for in its session
     public var isMild = false           // normal most of the time
+    public var isClear = false          // no honest reason for it
+    public var help: String?            // where to put it right
     var line: String?
     var source: String?                 // what probably gave the agent the idea
     public init(kind: Kind, program: String, title: String, body: String, advice: String, key: String) {
@@ -64,7 +68,7 @@ public struct Finding: Equatable {
 
     public func adding(_ more: String) -> Finding {
         var f = Finding(kind: kind, program: program, title: title, body: body + " " + more, advice: advice, key: key)
-        (f.agent, f.needles, f.isMild, f.line, f.source) = (agent, needles, isMild, line, Trail.place(more) ?? source)
+        (f.agent, f.needles, f.isMild, f.isClear, f.help, f.line, f.source) = (agent, needles, isMild, isClear, help, line, Trail.place(more) ?? source)
         return f
     }
 
@@ -86,6 +90,7 @@ public struct Finding: Equatable {
         case .startup: s = "Fine if you just installed something."
         case .gateGone: s = "Put it back, unless this was you."
         case .memory: s = "I put them back."
+        case .remote: s = "Someone on the phone asked for it? Hang up."
         default: s = line ?? body.components(separatedBy: ". ")[0].trimmingCharacters(in: CharacterSet(charactersIn: ".")) + "."
         }
         guard let source else { return s }
@@ -157,6 +162,16 @@ public enum Rules {
             add(.passwordTheft, "Something is after your passwords",
                 p.name == "security" ? "A program is copying out your keychain, where passwords are kept." : "A program is testing whether it has your Mac's password.",
                 "Unless you did this yourself, choose Stop It and change your important passwords from another device.")
+        }
+        // Whoever has these files is signed in as you, without any password.
+        if ["cp", "ditto", "zip", "tar", "cat", "sqlite3", "rsync", "mv", "dd", "curl", "scp"].contains(p.name),
+           let what = args.lazy.compactMap({ Agents.secret($0, home: home) }).first(where: { $0.contains("Chrome") }) {
+            add(.passwordTheft, "Something is after \(what)", "\(p.name) was pointed at the file that holds them. With it, someone can be signed in as you.",
+                "Unless this is a backup you started, choose Stop It, then sign out everywhere in your Facebook and Google account settings.", "chrome")
+        }
+        if let who = Scams.remote(p.path) {
+            found.append(Finding(kind: .remote, program: p.path, title: "\(who) can control this Mac", body: "With it, someone else can see this screen and use this Mac.",
+                advice: "Fine if you use it with someone you know. Apple, Microsoft, your bank and Facebook never ask for this. If a caller or a web page told you to install it, choose Stop It, hang up, and call your bank from the number on your card.", key: "remote|\(who)"))
         }
         let isBare = args.allSatisfy { $0.hasPrefix("-") && !$0.hasPrefix("-c") }
         if interpreters.contains(p.name), isBare, let f = group.first(where: { fetchers.contains($0.name) && $0.id != p.id }) {

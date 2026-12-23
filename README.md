@@ -98,7 +98,7 @@ He leaves Chrome alone while it plays something or is in a call, and does not re
 
 Needs macOS 13 or later, on Apple Silicon or Intel.
 
-1. Open the `.dmg` and drag Lurch to Applications.
+1. Download [Lurch.dmg](https://github.com/patrickcampb3ll/lurch/releases/latest/download/Lurch.dmg), open it, and drag Lurch to Applications.
 2. Open it.
 3. His face appears in the menu bar. If you can't see it, open Lurch again to show the panel; hold Command and drag the icon to move it.
 4. Allow notifications. Letting him act on his own also asks for your Downloads folder, to look for unfinished downloads.

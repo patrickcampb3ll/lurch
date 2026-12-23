@@ -75,6 +75,7 @@ footer { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 24px;
 <section>
   <h2>He keeps your secrets</h2>
   <p>Lurch sends nothing about you or your Mac. There is no account and no tracking. Once a day, and when you join a network, he downloads public lists from Google, Apple and CISA, the US cybersecurity agency. You can turn that off.</p>
+  <p>You don’t have to take his word for it. <a href="https://github.com/patrickcampb3ll/lurch">Every line of him is open</a>.</p>
 </section>
 <section id="pay" hidden>
   <h2>Pay the butler</h2>
@@ -82,11 +83,11 @@ footer { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 24px;
   <a class="get quiet" id="pay-link" rel="noopener">Pay what you like</a>
   <p class="small">You pay on PayPal’s own page. This site never sees your card.</p>
 </section>
-<footer>Lurch 0.6</footer>
+<footer>Lurch 0.6 · <a href="https://github.com/patrickcampb3ll/lurch/issues">Report a problem</a></footer>
 </main>
 <script>
 // Where the disk image is. While it is empty the page says that he is not out yet.
-const download = "";
+const download = "https://github.com/patrickcampb3ll/lurch/releases/latest/download/Lurch.dmg";
 if (download) {
   document.getElementById("get").href = download;
   document.getElementById("get").hidden = false;

@@ -39,8 +39,9 @@ footer { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 24px;
     <div class="name"><img src="icon.png" alt="">Lurch</div>
     <h1>Something is running on your Mac. He knows its name.</h1>
     <p>Hundreds of programs stir behind your screen, and any of them could be wearing a borrowed face. Lurch stands in the menu bar and watches each one arrive. When something unwelcome comes in, he tells you, and he waits for your answer.</p>
-    <a class="get" href="Lurch.dmg">Let him in</a>
-    <p class="small">Free download for macOS 13 or later, Apple silicon and Intel. Notarized by Apple.</p>
+    <a class="get" id="get" hidden>Let him in</a>
+    <p id="soon"><em>The door opens soon.</em></p>
+    <p class="small">Free, for macOS 13 or later, Apple silicon and Intel. Notarized by Apple.</p>
   </div>
   <img class="panel" src="alert.png" width="330" alt="Lurch's panel with a warning that Codex is reaching for your SSH keys">
 </div>
@@ -84,6 +85,13 @@ footer { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 24px;
 <footer>Lurch 0.6</footer>
 </main>
 <script>
+// Where the disk image is. While it is empty the page says that he is not out yet.
+const download = "";
+if (download) {
+  document.getElementById("get").href = download;
+  document.getElementById("get").hidden = false;
+  document.getElementById("soon").hidden = true;
+}
 // The PayPal link, such as https://paypal.me/name. While it is empty the section above stays hidden.
 const pay = "";
 if (/^https:\/\/(www\.)?paypal\.(me\/|com\/(paypalme|ncp\/payment)\/)[A-Za-z0-9]+$/.test(pay)) {

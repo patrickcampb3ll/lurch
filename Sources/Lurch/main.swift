@@ -12,7 +12,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private var watching: AnyCancellable?
 
     func applicationDidFinishLaunching(_ n: Notification) {
+        // New icons go to the far left, which on a full menu bar is behind the notch. Ask for a place
+        // further right (points from the right edge) the first time; after that macOS keeps the user's own.
+        let place = "NSStatusItem Preferred Position Lurch"
+        if UserDefaults.standard.object(forKey: place) == nil { UserDefaults.standard.set(400, forKey: place) }
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        item.autosaveName = "Lurch"
         item.button?.target = self
         item.button?.action = #selector(toggle)
         popover.behavior = .transient
@@ -68,6 +73,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     func popoverDidClose(_ n: Notification) { engine.clearMessage() }
+
+    /// Opening the app again shows the panel, in case the icon can't be seen.
+    func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        open()
+        return false
+    }
 
     func applicationWillTerminate(_ n: Notification) { engine.stop() }
 

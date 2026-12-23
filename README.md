@@ -39,7 +39,8 @@ Needs macOS 13 or later, on Apple Silicon or Intel.
 1. Open the `.dmg` and drag Lurch to Applications.
 2. Open it. macOS will refuse the first time, because this build is not notarized by Apple.
 3. Go to System Settings > Privacy & Security, scroll down, and choose **Open Anyway**.
-4. Allow notifications. Letting him act on his own also asks for your Downloads folder, to look for unfinished downloads.
+4. His face appears in the menu bar. If you can't see it, open Lurch again to show the panel; hold Command and drag the icon to move it.
+5. Allow notifications. Letting him act on his own also asks for your Downloads folder, to look for unfinished downloads.
 
 Or [build it yourself](docs/development.md), which avoids step 3.
 

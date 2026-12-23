@@ -1,5 +1,9 @@
 # Changes
 
+## 0.2.1
+
+- The icon no longer starts out hidden behind the notch when the menu bar is full. Opening the app again shows the panel.
+
 ## 0.2
 
 - Look After Chrome on His Own: slows or stops runaway tabs and restarts Chrome when it is safe. Replaces the daily restart switch.

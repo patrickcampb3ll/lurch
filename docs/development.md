@@ -21,6 +21,7 @@ Set `SIGN_ID` to one of your own signing identities (`security find-identity -v 
 - `Sources/Lurch/Auditor.swift`: the network, extensions and updates; its rules are in `LurchCore/Audit.swift`.
 - `Sources/Lurch/Door.swift`, `Office.swift`: the admin agent; its limits are in `LurchCore/Governance.swift`.
 - `Sources/Lurch/Shadow.swift`: follows agents through process events.
+- `Sources/Lurch/TimelineView.swift`: the timeline's window; what it may hold is in `LurchCore/Timeline.swift`.
 - `Sources/Lurch/Engine.swift`: the loop, and what the buttons do.
 - `Sources/Lurch/Chrome.swift`, `System.swift`: finding, stopping and restarting; reading processes and memory.
 - `Sources/Lurch/PanelView.swift`, `Style.swift`, `Butler.swift`: the look. Everything is drawn in code.

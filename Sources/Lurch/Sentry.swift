@@ -26,6 +26,7 @@ final class Sentry {
 
     var onFinding: ((Finding, ProcID?, String) -> Void)?    // the last is the file to show
     var onGone: ((String) -> Void)?
+    var onDeeds: (([Deed]) -> Void)?
     var onMeddling: (() -> Void)?       // something else wrote in his files
     var onSummary: ((Summary) -> Void)?
 
@@ -42,6 +43,7 @@ final class Sentry {
     private var toolIssues: [String: AgentTool] = [:]    // by key
     private var toolFiles: [String: (at: Date?, tools: [AgentTool])] = [:]
     private let shadow = Shadow()
+    private var deeds: [Deed] = []      // handed over once a second
     private var timer: DispatchSourceTimer?
     private var ticks = 0
     private var summary = Summary()
@@ -150,6 +152,11 @@ final class Sentry {
         }
         judge(fresh, now)
         shadow.follow(seen.filter { $0.value.isAgent != nil || $0.value.agent != nil }.map(\.key))
+        if !deeds.isEmpty {
+            let d = deeds
+            deeds = []
+            DispatchQueue.main.async { self.onDeeds?(d) }
+        }
         if ticks % 10 == 0 { lookAtStartup() }
         if ticks % 10 == 5 { lookAtTools() }
         if ticks % 5 == 4, file.putBack() { DispatchQueue.main.async { self.onMeddling?() } }
@@ -173,7 +180,7 @@ final class Sentry {
         }
     }
 
-    private func judge(_ fresh: [Program], _ now: TimeInterval) {
+    private func judge(_ fresh: [Program], _ now: TimeInterval, folder: String? = nil) {
         for p in fresh {
             // Remembered from the first sight: whoever started it may end before it does.
             if let a = seen[p.id.pid]?.agent ?? agent(above: p) {
@@ -183,9 +190,14 @@ final class Sentry {
         }
         for p in fresh {
             let agent = seen[p.id.pid]?.agent
+            var alert: String?
             if let agent, let f = Agents.check(p, agent: agent, home: agentHome) { report(f, p.id, p.path, agent) }
             let group = seen.values.filter { $0.program.group == p.group && now - $0.at < 10 }.map(\.program)
+            defer {
+                if let agent, let d = Deed(p, agent: agent, folder: folder ?? Self.folder(p.id.pid), alert: alert, home: agentHome, now: Date()) { deeds.append(d) }
+            }
             for f in Rules.check(p, parent: seen[p.ppid]?.program, group: group, helpers: helpers, home: home) {
+                alert = alert ?? f.title
                 report(agent.map { f.adding("\($0) started it.") } ?? f, p.id, p.path, agent)
             }
         }
@@ -201,7 +213,7 @@ final class Sentry {
         program.isPiped = s.isPiped
         let old = seen[s.id.pid].flatMap { $0.program.id == s.id ? $0 : nil }
         seen[s.id.pid] = Seen(program: program, at: old?.at ?? now, agent: old?.agent, isAgent: Agents.name(of: program))
-        judge([program], now)
+        judge([program], now, folder: s.folder)
     }
 
     private func report(_ f: Finding, _ id: ProcID?, _ show: String, _ agent: String? = nil) {
@@ -337,6 +349,14 @@ final class Sentry {
     static func path(_ pid: Int32) -> String {
         var b = [CChar](repeating: 0, count: 4096)
         return proc_pidpath(pid, &b, 4096) > 0 ? String(cString: b) : ""
+    }
+
+    /// The name of the folder a program works in, without the way to it.
+    static func folder(_ pid: Int32) -> String {
+        var i = proc_vnodepathinfo()
+        guard proc_pidinfo(pid, PROC_PIDVNODEPATHINFO, 0, &i, Int32(MemoryLayout<proc_vnodepathinfo>.size)) > 0 else { return "" }
+        let path = withUnsafeBytes(of: &i.pvi_cdir.vip_path) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+        return path == NSHomeDirectory() ? "Home" : path == "/" ? "" : (path as NSString).lastPathComponent
     }
 
     static func readsFromPipe(_ pid: Int32) -> Bool {

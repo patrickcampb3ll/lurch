@@ -31,6 +31,14 @@ Agents such as Claude Code, Codex, Cursor and Gemini run programs on your Mac wi
 
 He sees what an agent starts, not what it reads or thinks by itself. macOS tells him the moment an agent starts something, so he sees nearly everything, even programs that last a few milliseconds. On a very busy Mac one can still slip past.
 
+### What your agents did
+
+Choose **What Your Agents Did** in the gear menu for a timeline of every program an agent started: when, in which folder, which secrets it went near, which sites its commands named, and what Lurch said about it. If an agent was tricked, this is where to look.
+
+![The timeline](docs/images/timeline.png)
+
+Commands are never written down, because they can hold passwords. He keeps the program's name, a word such as `commit` or the name of a script, and the site's name without the rest of the address. Sites are read from commands such as `curl`, `git` and `ssh`; what an agent or a script fetches by itself doesn't show.
+
 ## An agent in charge
 
 You can put one AI agent in charge of Lurch: gear menu > **Admin Agent**. It must be signed by its maker; Claude Code is, for example. It works with him through the command line:
@@ -111,7 +119,7 @@ To remove it, turn off **Open at Login** in the gear menu, quit, and drag the ap
 
 Lurch sends nothing about you or your Mac. Once a day, and when you join a network, he downloads public lists that are the same for everyone, from Google (Chrome versions), Apple (macOS versions), CISA (flaws under attack) and GitHub (the newest Lurch). Like any website, they see your internet address. **Look Up Updates Online** in the gear menu turns this off, and with it the update and signed-again checks.
 
-His history stays on your Mac for 90 days and holds program names, numbers and what kind of alert it was, never tab titles, addresses or what a program was told to do. What you allowed is kept with the program's location. Before a Chrome restart he keeps one spare copy of Chrome's own session files, which do contain your tabs, in the same folder. The previous copy goes to the Trash.
+His history stays on your Mac for 90 days and holds program names, numbers and what kind of alert it was, never tab titles, addresses or what a program was told to do. The timeline of your agents is kept for a week, and **Clear** empties it. What you allowed is kept with the program's location. Before a Chrome restart he keeps one spare copy of Chrome's own session files, which do contain your tabs, in the same folder. The previous copy goes to the Trash.
 
 He also reads the settings files of those agents, to see their tools. He keeps the name of each tool and of the program it runs, and a fingerprint to notice changes, never the keys that may be in there.
 

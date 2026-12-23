@@ -91,6 +91,7 @@ final class Door {
       Lurch ctl alerts                   what is open, with an id for each
       Lurch ctl allow <id> "<reason>"    he won't mention that thing again
       Lurch ctl stop <id> "<reason>"     ends the program and what it started
+      Lurch ctl timeline [agent]         the last 100 things agents did
       Lurch ctl log                      the last decisions
 
     The rules:

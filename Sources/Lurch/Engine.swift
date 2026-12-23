@@ -37,6 +37,7 @@ final class Engine: ObservableObject {
     private let auditor: Auditor
     private let door = Door()
     let office: Office
+    let chronicle: Chronicle
     var onWish: ((String, String, Issue) -> Void)?
     private let queue = DispatchQueue(label: "watch")
     private let cpu: CPUWatch
@@ -85,6 +86,7 @@ final class Engine: ObservableObject {
         sentry = Sentry(folder: folder)
         auditor = Auditor(folder: folder)
         office = Office(folder: folder)
+        chronicle = Chronicle(folder: folder)
         history = History(file: folder.appendingPathComponent("history.jsonl"))
         memoFile = folder.appendingPathComponent("memo.json")
         memo = Memo.load(memoFile)
@@ -115,13 +117,16 @@ final class Engine: ObservableObject {
             self?.queue.async { self?.post(issue, kind: "security", detail: f.title, news: news) }
         }
         auditor.start()
+        sentry.onDeeds = { [weak self] in self?.chronicle.add($0) }
         sentry.onMeddling = { [weak self] in self?.meddled() }
         auditor.onMeddling = { [weak self] in self?.meddled() }
         Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             guard let self else { return }
             let was = office.logIsIntact
             office.check()
-            if office.putBack() || (was && !office.logIsIntact) { meddled() }
+            let changed = chronicle.putBack()
+            chronicle.save()
+            if office.putBack() || changed || (was && !office.logIsIntact) { meddled() }
         }
         door.open { [weak self] words, pid in
             guard let self else { return ["error": "Lurch is closing."] }
@@ -137,7 +142,8 @@ final class Engine: ObservableObject {
     }
 
     private func answer(_ words: [String], from who: Caller) -> [String: Any] {
-        office.answer(words, from: who, open: issues.compactMap(\.finding), act: { f, a in
+        office.deeds = words.first == "timeline" ? chronicle.timeline.deeds : []
+        return office.answer(words, from: who, open: issues.compactMap(\.finding), act: { f, a in
             self.perform(f.kind == .update ? .ignore : a, issueID: f.key)
         }, asked: { f, w in
             guard let i = self.issues.first(where: { $0.id == f.key }) else { return }
@@ -154,6 +160,7 @@ final class Engine: ObservableObject {
     }
 
     func stop() {
+        chronicle.save()
         queue.sync {
             timer?.cancel()
             memo.save(memoFile)

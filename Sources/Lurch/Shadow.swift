@@ -12,6 +12,7 @@ final class Shadow {
         var path: String
         var arguments: [String]
         var isPiped: Bool
+        var folder: String
     }
     var onSight: ((Sight) -> Void)?
 
@@ -59,6 +60,6 @@ final class Shadow {
         guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &i, Int32(MemoryLayout<proc_bsdinfo>.size)) > 0 else { return }
         last[pid] = (path, arguments)
         onSight?(Sight(id: ProcID(pid: pid, start: "\(i.pbi_start_tvsec).\(i.pbi_start_tvusec)"), ppid: Int32(i.pbi_ppid),
-                       group: Int32(i.pbi_pgid), path: path, arguments: arguments, isPiped: Sentry.readsFromPipe(pid)))
+                       group: Int32(i.pbi_pgid), path: path, arguments: arguments, isPiped: Sentry.readsFromPipe(pid), folder: Sentry.folder(pid)))
     }
 }

@@ -125,18 +125,23 @@ enum TestHooks {
                 }
             }
         }
+        if let path = d.string(forKey: "renderTimeline") {
+            Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in
+                MainActor.assumeIsolated { render(TimelineView(chronicle: engine.chronicle).frame(width: 620, height: 460), to: path) }
+            }
+        }
         if let path = d.string(forKey: "renderPanel") {
             var had = false
             Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
                 guard !had || engine.issues.isEmpty == false else { return }
                 had = !engine.issues.isEmpty
-                MainActor.assumeIsolated { render(engine, to: path + (had ? "-alert.png" : "-calm.png")) }
+                MainActor.assumeIsolated { render(PanelView(engine: engine), to: path + (had ? "-alert.png" : "-calm.png")) }
             }
         }
     }
 
-    @MainActor private static func render(_ engine: Engine, to path: String) {
-        let v = NSHostingView(rootView: PanelView(engine: engine))
+    @MainActor private static func render(_ view: some View, to path: String) {
+        let v = NSHostingView(rootView: view)
         v.appearance = NSAppearance(named: .darkAqua)
         v.frame = CGRect(origin: .zero, size: v.fittingSize)
         let w = NSWindow(contentRect: v.frame, styleMask: .borderless, backing: .buffered, defer: false)

@@ -20,6 +20,8 @@ Blocking programs before they run needs Apple's Endpoint Security permission, wh
 
 `Shadow.swift` doesn't wait for the next second. It asks macOS (`kqueue` process events) to say when an agent, or anything it started, starts or becomes another program, and reads the arguments right then. `scripts/check-shadow.sh` measures how many of 200 very short programs that catches.
 
+`Timeline.swift` decides what may be written down about a program, and its tests check that nothing else is. The same thing again within a minute becomes one line with a count. The file, `timeline.json`, can only be read by the user, and keeps at most 5000 lines; those with a secret, a site or an alert stay longest.
+
 Tools (MCP servers) and hooks are read from the settings files of Claude, Claude Code, Codex, Cursor and Gemini. Those present at the first look count as known.
 
 ## The admin agent

@@ -39,8 +39,8 @@ public enum Agents {
             .first { rel.hasPrefix($0.0) }?.1
     }
 
-    /// `agent` is the one that started this program, directly or through others.
-    public static func check(_ p: Program, agent: String, home: String) -> Finding? {
+    /// The kind of secret this program was pointed at. `agent` started it, directly or through others.
+    static func touched(_ p: Program, agent: String, home: String) -> String? {
         // A shell's own arguments are whole scripts; what it starts is looked at by itself.
         // An agent inside an agent answers for itself: what it starts is looked at.
         guard name(of: p) == nil, !Rules.shells.contains(p.name), !["ssh", "ssh-add", "ssh-keygen", "ssh-agent", "gpg", "aws", "gcloud", "gh"].contains(p.name) else { return nil }
@@ -52,7 +52,11 @@ public enum Agents {
             let own = agent.split(separator: " ")[0].lowercased()
             if !args.contains(where: { $0.lowercased().contains(own) }) { what = "a password in your keychain" }
         }
-        guard let what else { return nil }
+        return what
+    }
+
+    public static func check(_ p: Program, agent: String, home: String) -> Finding? {
+        guard let what = touched(p, agent: agent, home: home) else { return nil }
         let sends = ["curl", "wget", "nc", "ncat", "scp", "sftp", "rsync"].contains(p.name)
         return Finding(kind: .agentSecrets, program: p.path,
             title: sends ? "\(agent) may be sending out \(what)" : "\(agent) is reaching for \(what)",

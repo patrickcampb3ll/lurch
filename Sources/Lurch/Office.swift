@@ -15,6 +15,7 @@ final class Office: ObservableObject {
     @Published private(set) var logIsIntact = true
     @Published private(set) var wishes: [String: Wish] = [:]        // by finding
 
+    var deeds: [Deed] = []      // for the question being answered
     let log: URL
     private let file: KeptFile
     private var state: State
@@ -99,6 +100,12 @@ final class Office: ObservableObject {
             return ["alerts": open.map { f in
                 ["id": Self.id(f), "kind": f.kind.rawValue, "title": f.title, "body": f.body, "advice": f.advice, "startedBy": f.agent ?? "",
                  "youMayAllow": may(.allow, f), "youMayStop": may(.stopIt, f)]
+            }]
+        case "timeline":
+            let time = ISO8601DateFormatter()
+            return ["timeline": deeds.filter { words.count < 2 || $0.agent == words[1] }.suffix(100).map { d -> [String: Any] in
+                ["at": time.string(from: d.last), "agent": d.agent, "folder": d.folder, "did": d.title, "times": d.count,
+                 "sites": d.sites, "secret": d.secret ?? "", "alert": d.alert ?? ""]
             }]
         case "log":
             return ["log": entries.suffix(20).map { ["who": $0.who, "action": $0.action, "about": $0.about, "why": $0.why, "outcome": $0.outcome] }, "logIsIntact": logIsIntact]

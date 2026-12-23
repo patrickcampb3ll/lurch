@@ -1,5 +1,10 @@
 # Changes
 
+## 0.8
+
+- What Your Agents Did: a timeline of the programs each AI agent ran, the secrets it went near, the sites its commands named, and what Lurch said about it. Kept on this Mac for a week, without the commands themselves.
+- `Lurch ctl timeline` for the admin agent.
+
 ## 0.7
 
 - Follows AI agents the moment they start something, so programs that last only a few milliseconds are seen too: 199 and 200 out of 200 in two test runs.

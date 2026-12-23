@@ -10,6 +10,8 @@ struct PanelView: View {
     @AppStorage("notify") private var notify = true
     @State private var atLogin = SMAppService.mainApp.status == .enabled
 
+    private static let timeline = TimelineWindow()
+
     init(engine: Engine) { self.engine = engine; office = engine.office }
 
     private let shown = 3       // more than this would run off the screen
@@ -108,6 +110,7 @@ struct PanelView: View {
                 Toggle("Look After Chrome While I'm Away", isOn: $onHisOwn)
                 Toggle("Look Up Updates Online", isOn: $online)
                 Divider()
+                Button("What Your Agents Did…") { Self.timeline.show(engine.chronicle) }
                 Menu("Admin Agent") {
                     Button(office.admin == nil ? "✓ None" : "None") { office.appoint(nil) }.disabled(office.admin == nil)
                     ForEach(choices, id: \.agent) { a in
@@ -177,6 +180,7 @@ struct PanelView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, 4)
+                Button("Show the Timeline") { Self.timeline.show(engine.chronicle) }.controlSize(.small).frame(maxWidth: .infinity, alignment: .leading)
             } label: {
                 row("sparkles", "AI agents", "\(all.filter(\.isRunning).count) here, \(all.map(\.started).reduce(0, +)) programs started")
             }

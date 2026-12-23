@@ -1,5 +1,11 @@
 # Changes
 
+## 0.3
+
+- Watches every program that starts, and reports those that behave like malware: unknown programs in temporary folders, impostors, changed programs, shells started by Chrome or documents, fake password windows, keychain theft, code run straight from a download, and new startup items.
+- Allow, Stop It and Show in Finder.
+- Programs at the top of the panel, with the unsigned ones listed.
+
 ## 0.2.1
 
 - The icon no longer starts out hidden behind the notch when the menu bar is full. Opening the app again shows the panel.

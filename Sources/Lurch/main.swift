@@ -37,7 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         center.setNotificationCategories(Set(Self.buttonSets.map { set in
             UNNotificationCategory(identifier: Self.category(set), actions: set.map {
                 UNNotificationAction(identifier: $0.rawValue, title: $0.rawValue,
-                                     options: $0 == .stopTab || $0 == .quitApp ? .destructive : [])
+                                     options: $0 == .stopTab || $0 == .quitApp || $0 == .stopIt ? .destructive : [])
             }, intentIdentifiers: [])
         }))
         if UserDefaults.standard.bool(forKey: "notify") { center.requestAuthorization(options: [.alert, .sound]) { _, _ in } }
@@ -56,6 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private static let buttonSets: [[Action]] = [
         [.restartChrome, .stopTab, .ignore], [.stopTab, .ignore], [.restartChrome, .ignore],
         [.fullSpeed, .stopTab], [.ignore],
+        [.stopIt, .allow, .showInFinder], [.showInFinder, .allow],
         [.activityMonitor, .quitApp, .ignore], [.activityMonitor, .ignore],
     ]
     private static func category(_ a: [Action]) -> String { a.map(\.rawValue).sorted().joined(separator: "|") }

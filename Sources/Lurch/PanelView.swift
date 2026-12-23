@@ -40,6 +40,7 @@ struct PanelView: View {
                 }
                 rule
                 VStack(spacing: 8) {
+                    programs
                     row("cpu", "Busiest", engine.busiest.map { "\($0.name), \(Int($0.percent.rounded()))%" } ?? "Measuring…")
                     row("memorychip", "Most memory", engine.biggest.map { "\($0.name), \(Alert.gb($0.bytes))" } ?? "Measuring…")
                     row("internaldrive", "Swap", Alert.gb(engine.swap))
@@ -108,6 +109,28 @@ struct PanelView: View {
         .onChange(of: atLogin) { on in
             do { try on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister() } catch {}
             atLogin = SMAppService.mainApp.status == .enabled
+        }
+    }
+
+    @ViewBuilder private var programs: some View {
+        let p = engine.programs
+        if p.unverified.isEmpty {
+            row("shield", "Programs", p.running == 0 ? "Checking…" : "\(p.running), all from known makers")
+        } else {
+            DisclosureGroup {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(p.unverified.prefix(8), id: \.self) { path in
+                        Text(path).font(.caption).foregroundStyle(Style.faint).lineLimit(1).truncationMode(.middle).help(path)
+                    }
+                    if p.unverified.count > 8 {
+                        Text("and \(p.unverified.count - 8) more").font(.caption).foregroundStyle(Style.faint)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 4)
+            } label: {
+                row("shield", "Programs", "\(p.running), \(p.unverified.count) unsigned")
+            }
         }
     }
 

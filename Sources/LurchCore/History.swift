@@ -4,7 +4,7 @@ import Foundation
 public final class History {
     public struct Entry: Codable, Equatable {
         public var date: Date
-        public var kind: String         // cpu, memory, battery, action, restart or auto
+        public var kind: String         // cpu, memory, battery, security, action, restart or auto
         public var name: String
         public var detail: String
         public init(date: Date, kind: String, name: String, detail: String) {
@@ -47,7 +47,7 @@ public final class History {
     public func worst(now: Date = Date(), limit: Int = 3) -> [(name: String, count: Int)] {
         var last: [String: Date] = [:]
         let week = entries.filter { e in
-            guard ["cpu", "memory", "battery"].contains(e.kind), now.timeIntervalSince(e.date) < 7 * 86400 else { return false }
+            guard ["cpu", "memory", "battery", "security"].contains(e.kind), now.timeIntervalSince(e.date) < 7 * 86400 else { return false }
             // The same trouble within the hour is one alert, not several.
             if let l = last[e.kind + e.name], e.date.timeIntervalSince(l) < 3600 { return false }
             last[e.kind + e.name] = e.date

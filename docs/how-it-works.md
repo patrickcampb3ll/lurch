@@ -1,5 +1,21 @@
 # How it works
 
+## Suspicious programs
+
+Once a second `Sentry.swift` lists all processes and looks closely at the new ones: path, arguments, parent, and signature. macOS checks the signature of the running program itself, and the answer is remembered until the file changes. A new process starts as a copy of its parent, so it is looked at again for its first five seconds.
+
+The rules are in `Guard.swift`, each with a test. They only judge behaviour; there is no list of known malware.
+
+- Unsigned programs outside temporary folders are listed in the panel under **Programs**, without an alert. Developer tools are often unsigned.
+- Programs that Chrome extensions have registered may be started by Chrome.
+- A finding is allowed by its kind, program and maker, so allowing one thing does not allow another.
+- Startup items are read from the three `LaunchAgents` and `LaunchDaemons` folders every ten seconds. What was there the first time is taken as normal.
+- macOS does not show the arguments of programs run by other users or the system.
+
+Blocking programs before they run needs Apple's Endpoint Security permission, which Lurch does not have.
+
+## Busy and bloated apps
+
 Every 30 seconds Lurch reads the list of processes with `ps`, and each one's memory from the system.
 
 ## Busy processes

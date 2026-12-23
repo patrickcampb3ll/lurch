@@ -7,6 +7,9 @@ public enum Action: String {
     case restartChrome = "Restart Chrome"
     case quitApp = "Quit App"
     case activityMonitor = "Open Activity Monitor"
+    case allow = "Allow"
+    case stopIt = "Stop It"
+    case showInFinder = "Show in Finder"
 }
 
 public enum Culprit: Equatable {
@@ -60,6 +63,11 @@ public struct Alert {
                      body: "It has used \(Int(percent.rounded()))% of a processor core for \(time) "
                          + "(process \(pid)).", advice: advice(culprit),
                      actions: actions(culprit, canRestartChrome: canRestartChrome))
+    }
+
+    public static func security(_ f: Finding) -> Alert {
+        Alert(title: f.title, body: f.body, advice: f.advice,
+              actions: f.kind == .startup ? [.allow, .showInFinder] : [.allow, .showInFinder, .stopIt])
     }
 
     /// Lurch has already slowed this tab down.

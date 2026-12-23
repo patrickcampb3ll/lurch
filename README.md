@@ -2,11 +2,27 @@
 
 # Lurch
 
-A Mac menu bar app that notices when something is wearing your computer out, and offers to deal with it. He has no opinion about it either way.
+A Mac menu bar app that watches every program that runs. He notices the ones that behave like malware, and the ones that wear your computer out, and offers to deal with them. He has no opinion about it either way.
 
 <img src="docs/images/panel-alert.png" width="330" alt="The panel: Google Chrome has grown very big, with Ignore and Restart Chrome buttons">
 
-## What he watches for
+## Suspicious programs
+
+Every second Lurch looks at what has started, who signed it, and what started it. He tells you about:
+
+- **An unknown program** running from a temporary or download folder.
+- **An impostor** with the name of a part of macOS that Apple didn't make.
+- **A program that was changed** after it was signed.
+- **Chrome, or a mail or document app, starting a shell or script**, which is what a web page or document breaking out looks like.
+- **A fake password window**, or something copying your keychain.
+- **Code run straight from a download**, the way "paste this into Terminal" scams work.
+- **Anything new that starts by itself** when you log in.
+
+**Allow** means he won't mention that same thing again. **Stop It** ends the program and whatever it started. He never stops a suspicious program by himself.
+
+**What this is not:** a replacement for the protection built into macOS, so leave that on. Lurch sees a program just after it starts and can't block it beforehand. Something that is over in less than a second can slip past, and so can malware that behaves like an ordinary signed app. He doesn't look inside web pages or scan files.
+
+## What wears the Mac out
 
 - **Busy:** a process that averages half a processor core for three minutes.
 - **Bloated:** an app using more than half of the Mac's memory, or the biggest app when swap is filling up.
@@ -48,7 +64,7 @@ To remove it, turn off **Open at Login** in the gear menu, quit, and drag the ap
 
 ## Privacy
 
-Lurch sends nothing anywhere. His history stays on your Mac for 90 days and holds app names and numbers, never tab titles or addresses. Before a Chrome restart he keeps one spare copy of Chrome's own session files, which do contain your tabs, in the same folder. The previous copy goes to the Trash.
+Lurch sends nothing anywhere. His history stays on your Mac for 90 days and holds program names, numbers and what kind of alert it was, never tab titles, addresses or what a program was told to do. What you allowed is kept with the program's location. Before a Chrome restart he keeps one spare copy of Chrome's own session files, which do contain your tabs, in the same folder. The previous copy goes to the Trash.
 
 ## Limits
 

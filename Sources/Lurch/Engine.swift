@@ -8,6 +8,8 @@ struct Issue: Identifiable {
     let proc: ProcID?
     let appPath: String?
     let name: String
+    var finding: Finding?
+    var show: String?
 }
 
 /// Watches the Mac and carries out what the user picks. Published values change on the main thread.
@@ -23,12 +25,14 @@ final class Engine: ObservableObject {
     @Published private(set) var deeds: [History.Entry] = []     // what he did on his own lately
     @Published private(set) var obstacle: String?
     @Published private(set) var power: BatteryWatch.Reading?
+    @Published private(set) var programs = Sentry.Summary()
 
     var onIssue: ((Issue) -> Void)?
     var onOver: ((String) -> Void)?
     var onDeed: ((String) -> Void)?
 
     let folder: URL
+    private let sentry: Sentry
     private let queue = DispatchQueue(label: "watch")
     private let cpu: CPUWatch
     private let memory: MemoryWatch
@@ -73,6 +77,7 @@ final class Engine: ObservableObject {
         folder = d.string(forKey: "supportDir").map { URL(fileURLWithPath: $0) }
             ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
                 .appendingPathComponent("Lurch")
+        sentry = Sentry(folder: folder)
         history = History(file: folder.appendingPathComponent("history.jsonl"))
         memoFile = folder.appendingPathComponent("memo.json")
         memo = Memo.load(memoFile)
@@ -92,6 +97,17 @@ final class Engine: ObservableObject {
         t.setEventHandler { [weak self] in self?.tick() }
         t.resume()
         timer = t
+        sentry.onSummary = { [weak self] in self?.programs = $0 }
+        sentry.onGone = { [weak self] key in
+            self?.issues.removeAll { $0.id == key }
+            self?.onOver?(key)
+        }
+        sentry.onFinding = { [weak self] f, id, show in
+            let issue = Issue(id: f.key, alert: .security(f), proc: id, appPath: nil,
+                              name: (f.program as NSString).lastPathComponent, finding: f, show: show)
+            self?.queue.async { self?.post(issue, kind: "security", detail: f.title, news: true) }
+        }
+        sentry.start()
     }
 
     /// Before quitting: nothing should stay slow without Lurch there to undo it.
@@ -357,6 +373,17 @@ final class Engine: ObservableObject {
                 : "Asked \(issue.name) to quit.")
         case .restartChrome:
             restartChrome()
+        case .allow:
+            if let f = issue.finding { sentry.allow(f) }
+            finish(issue, action, "I won't mention that again.")
+        case .showInFinder:
+            if let s = issue.show { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: s)]) }
+        case .stopIt:
+            guard let id = issue.proc, let show = issue.show else { return }
+            // A test may only stop what it started itself.
+            if let own = UserDefaults.standard.string(forKey: "supportDir"),
+               !show.contains((own as NSString).deletingLastPathComponent) { return }
+            sentry.stop(id, name: issue.name) { self.finish(issue, action, $0) }
         }
     }
 

@@ -22,6 +22,8 @@ public enum Agents {
 
     /// Which kind of secret a path leads to.
     static func secret(_ argument: String, home: String) -> String? {
+        // The Mac's disk doesn't care about capitals: ~/.SSH is ~/.ssh.
+        let home = home.lowercased(), argument = argument.lowercased()
         guard argument.count < 1000, !argument.contains(where: \.isWhitespace) || argument.hasPrefix(home),
               let from = argument.firstIndex(where: { $0 == "/" || $0 == "~" }) else { return nil }
         var path = String(argument[from...])
@@ -31,10 +33,10 @@ public enum Agents {
         if rel.hasPrefix(".ssh/") {
             return name.hasSuffix(".pub") || name.hasPrefix("known_hosts") || ["config", "authorized_keys"].contains(name) ? nil : "your SSH keys"
         }
-        if rel.hasPrefix("Library/Application Support/Google/Chrome/") {
-            return name.hasPrefix("Login Data") ? "the passwords saved in Chrome" : name.hasPrefix("Cookies") ? "your Chrome sign-ins" : nil
+        if rel.hasPrefix("library/application support/google/chrome/") {
+            return name.hasPrefix("login data") ? "the passwords saved in Chrome" : name.hasPrefix("cookies") ? "your Chrome sign-ins" : nil
         }
-        return [("Library/Keychains/", "your keychain"), (".aws/credentials", "your Amazon cloud keys"), (".config/gcloud/", "your Google cloud keys"),
+        return [("library/keychains/", "your keychain"), (".aws/credentials", "your Amazon cloud keys"), (".config/gcloud/", "your Google cloud keys"),
                 (".gnupg/", "your encryption keys"), (".netrc", "your saved sign-ins"), (".config/gh/hosts.yml", "your GitHub sign-in")]
             .first { rel.hasPrefix($0.0) }?.1
     }

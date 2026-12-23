@@ -59,7 +59,7 @@ final class Engine: ObservableObject {
 
     /// A run with its own folder is a test: without a throwaway Chrome it may only look.
     private static let mayAct = Chrome.testFolder != nil
-        || (UserDefaults.standard.string(forKey: "supportDir") == nil && UserDefaults.standard.string(forKey: "renderPanel") == nil)
+        || (Switch.text("supportDir") == nil && Switch.text("renderPanel") == nil)
     private var onHisOwn: Bool { Self.mayAct && UserDefaults.standard.bool(forKey: "onHisOwn") }
 
     init() {
@@ -74,14 +74,14 @@ final class Engine: ObservableObject {
         var mem = MemoryWatch.Rules(ram: System.ram)
         mem.appShare = d.double(forKey: "appShare")
         battery = BatteryWatch(maxGap: rules.every * 3)
-        if Chrome.testFolder != nil, d.bool(forKey: "testFast") {       // so a check takes seconds, not hours
+        if Chrome.testFolder != nil, Switch.isOn("testFast") {       // so a check takes seconds, not hours
             tabPolicy.stopAfter = 14
             tabPolicy.awayFor = 5
             restartPolicy.openFor = 30
             restartPolicy.awayFor = 5
         }
         settle = d.double(forKey: "settle")
-        folder = d.string(forKey: "supportDir").map { URL(fileURLWithPath: $0) }
+        folder = Switch.text("supportDir").map { URL(fileURLWithPath: $0) }
             ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
                 .appendingPathComponent("Lurch")
         sentry = Sentry(folder: folder)
@@ -433,7 +433,7 @@ final class Engine: ObservableObject {
         case .stopIt:
             guard let id = issue.proc, let show = issue.show else { return }
             // A test may only stop what it started itself.
-            if let own = UserDefaults.standard.string(forKey: "supportDir"),
+            if let own = Switch.text("supportDir"),
                !show.contains((own as NSString).deletingLastPathComponent) { return }
             sentry.stop(id, name: issue.name) { self.finish(issue, action, $0) }
         }

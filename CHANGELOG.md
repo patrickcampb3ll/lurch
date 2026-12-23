@@ -6,6 +6,8 @@
 - Lurch tells you when an agent's question to him is taken out of its settings.
 - Alerts name the likely cause: the page or file the agent read just before, found in its own session record on this Mac.
 - A long panel scrolls.
+- Secret places are recognised however their capitals are written: `~/.SSH` was missed.
+- Switches meant for tests no longer count when they are in the saved settings.
 
 ## 0.9
 

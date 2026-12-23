@@ -24,8 +24,8 @@ final class Auditor: NSObject, URLSessionDelegate {
     var onMeddling: (() -> Void)?
 
     /// Tests give made-up facts, or "live" to read the real ones.
-    static let test = UserDefaults.standard.string(forKey: "auditFacts")
-    static var isOn: Bool { UserDefaults.standard.string(forKey: "supportDir") == nil || test != nil }
+    static let test = Switch.text("auditFacts")
+    static var isOn: Bool { Switch.text("supportDir") == nil || test != nil }
     private var online: Bool { UserDefaults.standard.bool(forKey: "online") }
 
     private let queue = DispatchQueue(label: "audit", qos: .utility)
@@ -220,7 +220,7 @@ final class Auditor: NSObject, URLSessionDelegate {
 
     // MARK: Going online
 
-    private static let chromeList = UserDefaults.standard.string(forKey: "auditProbe")
+    private static let chromeList = Switch.text("auditProbe")
         ?? "https://versionhistory.googleapis.com/v1/chrome/platforms/mac/channels/stable/versions/all/releases?filter=endtime=none&order_by=version%20desc&page_size=10"
     private static let appleList = "https://gdmf.apple.com/v2/pmv"
     private static let lurchList = "https://api.github.com/repos/patrickcampb3ll/lurch/releases/latest"
@@ -267,7 +267,7 @@ final class Auditor: NSObject, URLSessionDelegate {
 
     /// The authority behind a connection that this Mac trusts, if it is not one that came with macOS.
     static func foreignSigner(_ trust: SecTrust) -> String? {
-        if test != nil, let path = UserDefaults.standard.string(forKey: "auditAnchor"),
+        if test != nil, let path = Switch.text("auditAnchor"),
            let d = FileManager.default.contents(atPath: path), let extra = SecCertificateCreateWithData(nil, d as CFData) {
             SecTrustSetAnchorCertificates(trust, [extra] as CFArray)        // stands in for one added to the keychain
         }

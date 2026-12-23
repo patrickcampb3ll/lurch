@@ -40,10 +40,11 @@ Everything above is noticed as it happens. In the gear menu, **Ask Me First** go
 - running code straight from the internet
 - contacting a new place soon after going near a secret
 - changing or ending Lurch
+- changing the agent's own settings, which could switch the question off
 
 No answer within five minutes means no. **Allow Once** also covers the same thing in that session for ten minutes. The agent's own permission questions stay as they are.
 
-It is off until you switch it on, because it adds one entry to the agent's own settings (`~/.claude/settings.json`, `~/.codex/hooks.json`). Nothing else in there is changed, switching it off takes the entry out, and Lurch tells you if something else removes it. In Codex you must also type `/hooks` and trust the entry; it hasn't been tried with a real Codex yet. Cursor and Gemini can't ask him.
+It is off until you switch it on, because it adds one entry to the agent's own settings (`~/.claude/settings.json`, `~/.codex/hooks.json`). Nothing else in there is changed, switching it off takes the entry out, and Lurch tells you if something else removes it. In Codex you must also type `/hooks` and trust the entry; it hasn't been tried with a real Codex yet. Cursor and Gemini aren't covered yet. Claude Code's mode that skips all permission questions hasn't been tried.
 
 It stops an agent that was tricked, not a determined attacker: a command that is disguised well enough gets past, and when Lurch isn't running the agent simply goes on.
 

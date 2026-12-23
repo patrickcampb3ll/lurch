@@ -24,12 +24,12 @@ final class Gatekeeper: ObservableObject {
     private var missing: Set<String> = []
     private var stamps: [String: Date] = [:]
 
-    static var home: String { UserDefaults.standard.string(forKey: "agentHome") ?? NSHomeDirectory() }
-    static var testFolder: String? { UserDefaults.standard.string(forKey: "supportDir") }
+    static var home: String { Switch.text("agentHome") ?? NSHomeDirectory() }
+    static var testFolder: String? { Switch.text("supportDir") }
     /// A test without its own home may not read or write anything of the user's agents.
-    static var mayTouchAgents: Bool { testFolder == nil || UserDefaults.standard.string(forKey: "agentHome") != nil }
+    static var mayTouchAgents: Bool { testFolder == nil || Switch.text("agentHome") != nil }
     static let command = HookFile.command(Bundle.main.executablePath ?? CommandLine.arguments[0], testFolder.map { " -supportDir '\($0)'" } ?? "")
-    static let patience = UserDefaults.standard.object(forKey: "gateWait") == nil ? 300.0 : max(1, UserDefaults.standard.double(forKey: "gateWait"))
+    static let patience = Switch.text("gateWait").flatMap(Double.init).map { max(1, $0) } ?? 300
 
     init(folder: URL, sentry: Sentry) {
         self.folder = folder
@@ -123,8 +123,11 @@ final class Gatekeeper: ObservableObject {
         guard let ask = Ask(j) else { return ["pass": true] }
         let (found, look, agent, session) = sentry.consider(ask, own: folder.path, pid: pid, named: j["session_id"] as? String ?? "")
         guard var f = found else { return ["pass": true] }
+        // The answer counts for this session and this place only. Where the place can't be read, for this very command.
+        f.key += "|" + session
+        if look.isBlind || look.runsUnsaved == "" { f.key += "|\(ask.command.hashValue)" }
         let approve = { [sentry] in sentry.approved(look, agent: agent, session: session) }
-        let pass = session + "|" + f.key
+        let pass = f.key
         lock.lock()
         let isFree = passes[pass].map { $0 > Date() } ?? false, isFull = holds.count >= 20
         lock.unlock()
@@ -171,7 +174,7 @@ final class Gatekeeper: ObservableObject {
             for k in ["content", "old_string", "new_string", "new_source", "edits", "prompt"] where !(j["tool_name"] as! String).hasPrefix("mcp__") { t[k] = nil }
             j["tool_input"] = t
         }
-        guard let first = Door.exchange(j) else { return 0 }        // he isn't running
+        guard let first = Door.exchange(j) else { return 0 }        // he isn't running; anything else that goes wrong is a no
         var reply = first
         let end = Date().addingTimeInterval(Double(HookFile.seconds) - 15)
         while let id = reply["hold"] as? String {
@@ -179,7 +182,9 @@ final class Gatekeeper: ObservableObject {
             usleep(300_000)
             reply = Door.exchange(["wait": id]) ?? ["no": "Lurch was closed while the user was deciding. Tell the user."]
         }
-        if let why = reply["no"] as? String, let d = try? JSONSerialization.data(withJSONObject: Gate.refusal(why)) {
+        guard reply["pass"] as? Bool != true else { return 0 }
+        let why = reply["no"] as? String ?? "Lurch is running but couldn't judge this. Tell the user."
+        if let d = try? JSONSerialization.data(withJSONObject: Gate.refusal(why)) {
             print(String(decoding: d, as: UTF8.self))
         }
         return 0

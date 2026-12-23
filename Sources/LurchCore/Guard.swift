@@ -49,7 +49,7 @@ public struct Finding: Equatable {
     public let body: String
     public let advice: String
     /// Allowing one finding allows the same thing again, and nothing else.
-    public let key: String
+    public var key: String
     public var agent: String?           // the AI agent that started the program
     public var needles: [String] = []   // names to look for in its session
     public init(kind: Kind, program: String, title: String, body: String, advice: String, key: String) {

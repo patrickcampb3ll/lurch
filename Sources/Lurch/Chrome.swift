@@ -4,7 +4,7 @@ import Foundation
 /// The everyday Chrome. Copies that tools start with their own data folder are left alone.
 struct Chrome {
     /// Only tests set this: a throwaway data folder, and the Chrome that uses it.
-    static let testFolder = UserDefaults.standard.string(forKey: "chromeDataDir")
+    static let testFolder = Switch.text("chromeDataDir")
 
     let main: Proc
     let appPath: String

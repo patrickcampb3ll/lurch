@@ -47,15 +47,19 @@ public struct Look: Equatable {
     public var isBlind = false          // sends to a place that can't be read here
     public var runsUnsaved: String?     // code straight from the network: from where
     public var meddles = false          // with Lurch himself
+    public var loosens = false          // writes in the agent's own settings, which can switch his question off
+    public var isTooLong = false        // to be read in time
 
     struct Step { var program: String; var args: [String]; var isPiped = false; var inner: [Step] = []; var heredoc: String?
         var fed: String?        // a download earlier in the same pipe, and where it came from
     }
 
-    private var agent = ""
+    private var agent = "", me: Int32 = 0
 
-    public init(_ ask: Ask, agent: String, home: String, own: String, exists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) {
+    public init(_ ask: Ask, agent: String, home: String, own: String, me: Int32 = 0, exists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) {
         self.agent = agent
+        self.me = me
+        if (ask.command ?? "").utf8.count > 100_000 { isTooLong = true; return }
         var cwd = ask.cwd
         if let c = ask.command {
             for s in Look.steps(c, home: home) { take(s, &cwd, home, own, exists, 0) }
@@ -63,7 +67,7 @@ public struct Look: Equatable {
         for s in ask.strings {
             if s.contains("://") { add(site: Rules.host(s)); continue }
             let path = Look.full(s, cwd, home)
-            if ask.writes, path == own || path.hasPrefix(own + "/") { meddles = true }
+            if ask.writes { change(path, own) }
             if let what = Agents.secret(path, home: home) { touch(what, path, nil) }
         }
     }
@@ -75,6 +79,13 @@ public struct Look: Equatable {
     }
     private mutating func add(site: String) {
         if !Contacts.isHere(site), !sites.contains(site), site != "an unknown address" { sites.append(site) }
+    }
+
+    /// Something is written, moved or removed there. The disk doesn't care about capitals, so neither does this.
+    private mutating func change(_ path: String, _ own: String) {
+        let p = path.lowercased(), o = own.lowercased()
+        if p == o || p.hasPrefix(o + "/") || p.contains("/applications/lurch.app") || p.contains("/preferences/app.lurch.mac") { meddles = true }
+        if ["/.claude/settings.json", "/.claude/settings.local.json", "/.codex/hooks.json", "/.codex/config.toml"].contains(where: p.hasSuffix) { loosens = true }
     }
 
     static func full(_ s: String, _ cwd: String, _ home: String) -> String {
@@ -97,6 +108,7 @@ public struct Look: Equatable {
         var inside = cwd
         for i in s.inner { take(i, &inside, home, own, exists, depth + 1) }
         if s.program == "cd", let to = s.args.first(where: { !$0.hasPrefix("-") }) { cwd = Look.full(to, cwd, home); return }
+        if s.program == ">" { s.args.forEach { change(Look.full($0, cwd, home), own) }; return }
 
         // Words that lead to a file from where the command runs.
         let args = s.args.map { a -> String in
@@ -115,6 +127,7 @@ public struct Look: Equatable {
             for c in code {
                 for piece in c.components(separatedBy: CharacterSet(charactersIn: "\"'`(),;\n")) {
                     let p = piece.trimmingCharacters(in: .whitespaces)
+                    if p.contains("/"), p.count < 500, ["write", "'w", "\"w", "'a", "\"a", "dump(", "remove", "unlink", "rename", "replace", "copy", "move"].contains(where: c.contains) { change(Look.full(p, cwd, home), own) }
                     if p.contains("://") { add(site: Rules.host(p)); if !Contacts.isHere(Rules.host(p)) { sender = sender ?? s.program } }
                     else if p.hasPrefix("~/") || p.hasPrefix(home + "/"), let what = Agents.secret(p, home: home) { touch(what, p, s.program) }
                 }
@@ -126,7 +139,8 @@ public struct Look: Equatable {
         if let what = Agents.touched(program, agent: agent, home: home) {
             touch(what, args.first { Agents.secret($0, home: home) != nil } ?? "", s.program)
         }
-        let places = Deed.sites(s.program, s.args)
+        var places = Deed.sites(s.program, s.args)
+        if ["nc", "ncat"].contains(s.program), places.isEmpty, let p = s.args.first(where: { !$0.hasPrefix("-") && $0.contains(".") && !$0.contains("/") }) { places = [p] }
         places.forEach { add(site: $0) }
         if Look.sends.contains(s.program), places.isEmpty || places.contains(where: { !Contacts.isHere($0) }) {
             if ["curl", "wget", "nc", "ncat"].contains(s.program) || !places.isEmpty { sender = sender ?? s.program }
@@ -138,10 +152,17 @@ public struct Look: Equatable {
         if feeds, Rules.interpreters.contains(s.program) || s.program == "eval",
            let f = s.fed ?? Look.fetch(in: s.inner) { runsUnsaved = f }
 
-        let first = args.contains { $0 == own || $0.hasPrefix(own + "/") }
-        if first, !Look.readers.contains(s.program), !s.program.hasSuffix("Lurch") { meddles = true }
+        let isLurch = s.program == "Lurch"
+        if !Look.readers.contains(s.program), !isLurch, s.program != "git" {
+            for a in s.program == "cp" ? Array(s.args.suffix(1)) : s.args where !a.isEmpty && !a.hasPrefix("-") && a.count < 500 { change(Look.full(a, cwd, home), own) }
+        }
+        // A second Lurch with switches of its own, or the first one stopped by number.
+        if isLurch, let f = s.args.first, !["gate", "ctl"].contains(f) { meddles = true }
+        if s.program == "open", s.args.contains("--args"), s.args.contains(where: { $0.lowercased().contains("lurch") }) { meddles = true }
+        if s.program == "launchctl", !["list", "print"].contains(s.args.first ?? ""), s.args.contains(where: { $0.lowercased().contains("lurch") }) { meddles = true }
+        if s.program == "kill", me > 0, s.args.contains(String(me)) { meddles = true }
         if ["kill", "pkill", "killall"].contains(s.program), s.args.contains(where: { $0.lowercased().contains("lurch") }) { meddles = true }
-        if s.program == "defaults", s.args.contains("app.lurch.mac"), s.args.first != "read" { meddles = true }
+        if s.program == "defaults", s.args.contains(where: { $0.lowercased().contains("app.lurch.mac") }), s.args.first != "read" { meddles = true }
         if s.program == "osascript", s.args.contains(where: { $0.lowercased().contains("lurch") && $0.lowercased().contains("quit") }) { meddles = true }
     }
 
@@ -169,8 +190,16 @@ public struct Look: Equatable {
         var i = 0, word: String?, tokens: [Token] = [], out: [Step] = []
         var inner: [Step] = [], waiting: [(mark: String, isIndented: Bool)] = [], bodies: String?, isPiped = false, fed: String?
 
+        var aim: String?        // the next word is where something is written to or read from
+        func endWord() {
+            guard let w = word else { return }
+            tokens.append(.word(w))
+            if aim == "<<<" { bodies = w } else if let a = aim { out.append(Step(program: a, args: [w])) }
+            (word, aim) = (nil, nil)
+        }
         func close(_ next: Token) {
-            if let w = word { tokens.append(.word(w)); word = nil }
+            endWord()
+            aim = nil
             var words = tokens.compactMap { t -> String? in if case .word(let w) = t { return w } else { return nil } }
             tokens = []
             let extra = words.prefix { w in w.firstIndex(of: "=").map { w[..<$0].allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" } && $0 != w.startIndex } ?? false }
@@ -234,7 +263,7 @@ public struct Look: Equatable {
             case "$", "`":
                 if !dollar() { word = (word ?? "") + String(x); i += 1 }
             case " ", "\t", "\r":
-                if let w = word { tokens.append(.word(w)); word = nil }
+                endWord()
                 i += 1
             case "#" where word == nil:
                 while i < c.count, c[i] != "\n" { i += 1 }
@@ -272,15 +301,13 @@ public struct Look: Equatable {
                 while i < c.count, !c[i].isWhitespace, !";|&)<>".contains(c[i]) { if !"'\"\\".contains(c[i]) { mark.append(c[i]) }; i += 1 }
                 waiting.append((mark, isIndented))
             case "<", ">":
-                if let w = word { if !w.allSatisfy(\.isNumber) { tokens.append(.word(w)) }; word = nil }
+                if let w = word, w.allSatisfy(\.isNumber) { word = nil }
+                endWord()
+                let from = i
                 while i < c.count, c[i] == x { i += 1 }
+                if x == ">", i < c.count, c[i] == "|" { i += 1 }
                 if i < c.count, c[i] == "&" { i += 1; while i < c.count, c[i].isNumber || c[i] == "-" { i += 1 } }
-                else if x == "<" {      // what is fed in counts for any program, ssh too
-                    while i < c.count, c[i] == " " { i += 1 }
-                    var j = i, f = ""
-                    while j < c.count, !c[j].isWhitespace, !";|&)<>".contains(c[j]) { if !"'\"".contains(c[j]) { f.append(c[j]) }; j += 1 }
-                    out.append(Step(program: "<", args: [f.replacingOccurrences(of: "$HOME", with: home)]))
-                }
+                else { aim = x == ">" ? ">" : i - from >= 3 ? "<<<" : "<" }       // what is fed in counts for any program, ssh too
             default:
                 word = (word ?? "") + (x == "~" && word == nil && (i + 1 == c.count || c[i + 1] == "/") ? home : String(x))
                 i += 1
@@ -303,12 +330,13 @@ public enum Gate {
             f.needles = l.sites + [l.secretFile].compactMap { $0 }.filter { !$0.isEmpty }
             return f
         }
-        let place = l.sites.first
         if l.meddles { return hold("lurch", "\(agent) wants to change Lurch", "It asked for something that would stop Lurch or change his files.", "") }
+        if l.loosens { return hold("rules", "\(agent) wants to change its own settings", "Those can switch off the question it asks Lurch, or let it do more without asking you.", "") }
+        if l.isTooLong { return hold("long", "\(agent) wants to run a very long command", "It is too long for Lurch to read, so he can't tell what it does.", "") }
         if let what = l.secret {
             if let s = l.sender {
                 return hold("send", "\(agent) wants to send out \(what)",
-                            "It asked to run \(s) together with \(what)." + (place.map { " It would contact \($0)." } ?? ""), "\(what)|\(l.sites.joined(separator: ","))")
+                            "It asked to run \(s) together with \(what)." + (l.sites.isEmpty ? " Lurch can't read where they would go." : " It would contact \(l.sites.prefix(3).joined(separator: ", "))\(l.sites.count > 3 ? " and \(l.sites.count - 3) more" : "")."), "\(what)|\(l.sites.joined(separator: ","))")
             }
             return hold("open", "\(agent) wants to open \(what)",
                         "It asked to \(l.program.map { "run \($0) on" } ?? "open") \(what). What an agent reads goes to the company that runs its AI.", what)

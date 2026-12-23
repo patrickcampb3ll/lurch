@@ -1,11 +1,11 @@
 import Darwin
-import Foundation
+import AppKit
 import LurchCore
 
 /// Where agents knock: a socket that only this user's programs can reach. macOS says who is there.
 final class Door {
     static var path: String {
-        let own = UserDefaults.standard.string(forKey: "supportDir")
+        let own = Switch.text("supportDir")
         return (own ?? NSHomeDirectory() + "/Library/Application Support/Lurch") + "/door"
     }
 
@@ -85,13 +85,21 @@ final class Door {
     }
 
     /// One question and its answer, or nil when he isn't there.
-    static func exchange(_ x: Any) -> [String: Any]? {
+    static func exchange(_ x: Any, tries: Int = 0) -> [String: Any]? {
         let s = socket(AF_UNIX, SOCK_STREAM, 0)
         defer { close(s) }
         patience(s, 10)
-        guard let a = address(path), with(a, { connect(s, $0, $1) }) == 0, let d = try? JSONSerialization.data(withJSONObject: x) else { return nil }
+        guard let a = address(path), let d = try? JSONSerialization.data(withJSONObject: x) else { return nil }
+        guard with(a, { connect(s, $0, $1) }) == 0 else {
+            // Not there, or just starting, or kept busy so that he can't answer?
+            guard Gatekeeper.testFolder == nil, tries < 10, !NSRunningApplication.runningApplications(withBundleIdentifier: "app.lurch.mac").isEmpty else {
+                return tries < 10 ? nil : ["no": "Lurch is running but doesn't answer. Tell the user to quit and reopen it."]
+            }
+            usleep(300_000)
+            return exchange(x, tries: tries + 1)
+        }
         send(s, d)
-        return (try? JSONSerialization.jsonObject(with: receive(s, limit: 1 << 20))) as? [String: Any]
+        return (try? JSONSerialization.jsonObject(with: receive(s, limit: 1 << 20))) as? [String: Any] ?? [:]
     }
 
     static let help = """

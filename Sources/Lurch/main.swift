@@ -116,22 +116,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 /// For scripts/check-app.sh. Does nothing unless the app is started with these arguments.
 enum TestHooks {
     static func start(_ engine: Engine) {
-        let d = UserDefaults.standard
-        if Gatekeeper.testFolder != nil, let a = d.string(forKey: "gateOn") { NSLog("gate: \(engine.gate.set(a, true) ?? "no")") }
+        if Gatekeeper.testFolder != nil, let a = Switch.text("gateOn") { NSLog("gate: \(engine.gate.set(a, true) ?? "no")") }
         // Only in a test: anyone can start the app with arguments.
-        if let own = d.string(forKey: "supportDir").map({ ($0 as NSString).deletingLastPathComponent }), let wanted = d.string(forKey: "autoAction").flatMap(Action.init(rawValue:)) {
+        if let own = Switch.text("supportDir").map({ ($0 as NSString).deletingLastPathComponent }), let wanted = Switch.text("autoAction").flatMap(Action.init(rawValue:)) {
+            var left = Switch.text("autoTimes").flatMap(Int.init) ?? .max
             Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
-                if !engine.working, let i = engine.issues.first(where: { $0.alert.actions.contains(wanted) && ($0.show?.contains(own) ?? true) }) {
+                if left > 0, !engine.working, let i = engine.issues.first(where: { $0.alert.actions.contains(wanted) && ($0.show?.contains(own) ?? true) }) {
+                    left -= 1
                     engine.perform(wanted, issueID: i.id)
                 }
             }
         }
-        if let path = d.string(forKey: "renderTimeline") {
+        if let path = Switch.text("renderTimeline") {
             Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in
                 MainActor.assumeIsolated { render(TimelineView(chronicle: engine.chronicle).frame(width: 620, height: 460), to: path) }
             }
         }
-        if let path = d.string(forKey: "renderPanel") {
+        if let path = Switch.text("renderPanel") {
             var had = false
             Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
                 guard !had || engine.issues.isEmpty == false else { return }
@@ -163,7 +164,7 @@ if CommandLine.arguments.count > 1, CommandLine.arguments[1] == "ctl" {
 
 if CommandLine.arguments.count > 1, CommandLine.arguments[1] == "gate" { exit(Gatekeeper.ask()) }
 
-if let path = UserDefaults.standard.string(forKey: "renderIcon") {
+if let path = Switch.text("renderIcon") {
     MainActor.assumeIsolated {
         let r = ImageRenderer(content: AppIconView())
         if let i = r.cgImage {

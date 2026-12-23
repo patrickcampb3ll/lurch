@@ -62,7 +62,7 @@ enum System {
 
     static var secondsAway: TimeInterval {
         // Tests may pretend, but only with a throwaway Chrome.
-        if Chrome.testFolder != nil, let t = UserDefaults.standard.string(forKey: "pretendAway") { return Double(t) ?? 0 }
+        if Chrome.testFolder != nil, let t = Switch.text("pretendAway") { return Double(t) ?? 0 }
         return CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
     }
 }

@@ -94,7 +94,7 @@ final class Sentry {
         queue.sync {
             let above = self.above(pid), now = Date()
             let agent = above.flatMap(Agents.name) ?? "An AI agent", session = above?.id.key ?? named
-            let look = Look(ask, agent: agent, home: agentHome, own: own)
+            let look = Look(ask, agent: agent, home: agentHome, own: own, me: ProcessInfo.processInfo.processIdentifier)
             let f = Gate.judge(look, agent: agent, near: contacts.near(session, now: now), isNew: { contacts.isNew($0, agent: agent, now: now) })
             return (f, look, agent, session)
         }
@@ -228,7 +228,7 @@ final class Sentry {
         let s = Summary(running: seen.count, unverified: odd, agents: agents, candidates: candidates)
         if s.unverified != summary.unverified || s.candidates != summary.candidates || s.agents != summary.agents || abs(s.running - summary.running) > 4 || ticks == 1 {
             summary = s
-            if let t = UserDefaults.standard.string(forKey: "countAgents") {       // for scripts/check-shadow.sh
+            if let t = Switch.text("countAgents") {       // for scripts/check-shadow.sh
                 try? JSONEncoder().encode(work).write(to: URL(fileURLWithPath: t))
             }
             DispatchQueue.main.async { self.onSummary?(s) }
@@ -311,7 +311,7 @@ final class Sentry {
     // MARK: AI agents
 
     /// Tests use a made-up home folder.
-    private var agentHome: String { UserDefaults.standard.string(forKey: "agentHome") ?? home }
+    private var agentHome: String { Switch.text("agentHome") ?? home }
 
     private func agent(above p: Program) -> (String, String)? {
         var next = seen[p.ppid], steps = 0
@@ -325,8 +325,7 @@ final class Sentry {
     }
 
     private func lookAtTools() {
-        let d = UserDefaults.standard
-        guard d.string(forKey: "supportDir") == nil || d.string(forKey: "agentHome") != nil else { return }
+        guard Switch.text("supportDir") == nil || Switch.text("agentHome") != nil else { return }
         let now = agentTools()
         guard let known = state.tools else { state.tools = now; return save() }
         for (key, t) in toolIssues where !now.contains(t) {
@@ -414,7 +413,7 @@ final class Sentry {
     }
 
     static func startupItems() -> [String: StartupItem] {
-        let folders = UserDefaults.standard.string(forKey: "startupDir").map { [$0] }
+        let folders = Switch.text("startupDir").map { [$0] }
             ?? [NSHomeDirectory() + "/Library/LaunchAgents", "/Library/LaunchAgents", "/Library/LaunchDaemons"]
         var items: [String: StartupItem] = [:]
         for folder in folders {

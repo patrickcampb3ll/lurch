@@ -22,6 +22,34 @@ Every second Lurch looks at what has started, who signed it, and what started it
 
 **What this is not:** a replacement for the protection built into macOS, so leave that on. Lurch sees a program just after it starts and can't block it beforehand. Something that is over in less than a second can slip past, and so can malware that behaves like an ordinary signed app. He doesn't look inside web pages or scan files.
 
+## AI agents
+
+Agents such as Claude Code, Codex, Cursor and Gemini run programs on your Mac with your permissions, and a web page or file they read can trick them. The panel shows which are here and what they started. Lurch tells you when:
+
+- **a program an agent started goes for your secrets**: SSH keys, cloud keys, the keychain, or the passwords and sign-ins saved in Chrome.
+- **an agent is given a new tool**, or one is changed, including commands it runs by itself. Malware can hide there, because the agent will run it for you.
+
+He sees what an agent starts, not what it reads or thinks by itself, and a command that is over in less than a second can be missed.
+
+## An agent in charge
+
+You can put one AI agent in charge of Lurch: gear menu > **Admin Agent**. It must be signed by its maker; Claude Code is, for example. It works with him through the command line:
+
+    /Applications/Lurch.app/Contents/MacOS/Lurch ctl help
+
+**What it may do.** It reads the open alerts, and asks to allow or stop something, with a reason. You see its wish and its reason on the alert, and you decide. With **Let It Make Small Decisions** it may by itself:
+
+- stop unsigned programs in temporary folders, impostors, fake password windows, code run straight from a download, and scripts started by Chrome or a document;
+- allow unsigned programs in temporary folders, code run straight from a download, and update reminders.
+
+That is at most ten a day. Everything else still comes to you.
+
+**What it can never do.** Decide about something it started itself, about agents' tools, or about Lurch himself. Appoint another agent, widen its own limits, or change the log.
+
+**How that is kept.** macOS tells Lurch which program is asking, and he checks its signature and maker every time, so a program that only borrows the name is refused. Each line of the log holds a fingerprint of the one before, so a changed or missing line shows. While he runs, he puts back his own files if something else writes in them.
+
+**What this doesn't stop.** Malware that already runs as you could start the real agent and talk it into something, which is why the limits exist. It could also change Lurch's files while he isn't running.
+
 ## Who may be listening
 
 Lurch checks how the Mac is connected every 15 seconds, and tells you when:
@@ -85,6 +113,8 @@ Lurch sends nothing about you or your Mac. Once a day, and when you join a netwo
 
 His history stays on your Mac for 90 days and holds program names, numbers and what kind of alert it was, never tab titles, addresses or what a program was told to do. What you allowed is kept with the program's location. Before a Chrome restart he keeps one spare copy of Chrome's own session files, which do contain your tabs, in the same folder. The previous copy goes to the Trash.
 
+He also reads the settings files of those agents, to see their tools. He keeps the name of each tool and of the program it runs, and a fingerprint to notice changes, never the keys that may be in there.
+
 ## Limits
 
 - Chrome is the only browser he looks after, by design.
@@ -92,3 +122,5 @@ His history stays on your Mac for 90 days and holds program names, numbers and w
 - He judges each process by itself, so many slightly busy ones can add up unnoticed.
 
 [How it works](docs/how-it-works.md) · [Development](docs/development.md) · [Changes](CHANGELOG.md)
+
+MIT licence. See [LICENSE](LICENSE).

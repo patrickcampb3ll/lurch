@@ -21,6 +21,7 @@ final class Auditor: NSObject, URLSessionDelegate {
     var onFinding: ((Finding, Bool) -> Void)?       // and whether it is news
     var onGone: ((String) -> Void)?
     var onSummary: ((Summary) -> Void)?
+    var onMeddling: (() -> Void)?
 
     /// Tests give made-up facts, or "live" to read the real ones.
     static let test = UserDefaults.standard.string(forKey: "auditFacts")
@@ -28,7 +29,7 @@ final class Auditor: NSObject, URLSessionDelegate {
     private var online: Bool { UserDefaults.standard.bool(forKey: "online") }
 
     private let queue = DispatchQueue(label: "audit", qos: .utility)
-    private let file: URL
+    private let file: KeptFile
     private var state: State
     private var timer: DispatchSourceTimer?
     private var ticks = 0
@@ -47,8 +48,8 @@ final class Auditor: NSObject, URLSessionDelegate {
     }()
 
     init(folder: URL) {
-        file = folder.appendingPathComponent("audit.json")
-        state = (try? JSONDecoder().decode(State.self, from: Data(contentsOf: file))) ?? State()
+        file = KeptFile(folder.appendingPathComponent("audit.json"))
+        state = file.read().flatMap { try? JSONDecoder().decode(State.self, from: $0) } ?? State()
     }
 
     func start() {
@@ -70,13 +71,13 @@ final class Auditor: NSObject, URLSessionDelegate {
     }
 
     private func save() {
-        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? JSONEncoder().encode(state).write(to: file, options: .atomic)
+        if let d = try? JSONEncoder().encode(state) { file.write(d) }
     }
 
     // MARK: Looking (on `queue`)
 
     private func tick() {
+        if file.putBack() { DispatchQueue.main.async { self.onMeddling?() } }
         lookAtNetwork()
         if ticks % (Self.test == nil ? 20 : 1) == 0 {
             lookAtExtensions()

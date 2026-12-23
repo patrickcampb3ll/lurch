@@ -35,6 +35,9 @@ final class Engine: ObservableObject {
     let folder: URL
     private let sentry: Sentry
     private let auditor: Auditor
+    private let door = Door()
+    let office: Office
+    var onWish: ((String, String, Issue) -> Void)?
     private let queue = DispatchQueue(label: "watch")
     private let cpu: CPUWatch
     private let memory: MemoryWatch
@@ -81,6 +84,7 @@ final class Engine: ObservableObject {
                 .appendingPathComponent("Lurch")
         sentry = Sentry(folder: folder)
         auditor = Auditor(folder: folder)
+        office = Office(folder: folder)
         history = History(file: folder.appendingPathComponent("history.jsonl"))
         memoFile = folder.appendingPathComponent("memo.json")
         memo = Memo.load(memoFile)
@@ -111,12 +115,42 @@ final class Engine: ObservableObject {
             self?.queue.async { self?.post(issue, kind: "security", detail: f.title, news: news) }
         }
         auditor.start()
+        sentry.onMeddling = { [weak self] in self?.meddled() }
+        auditor.onMeddling = { [weak self] in self?.meddled() }
+        Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            let was = office.logIsIntact
+            office.check()
+            if office.putBack() || (was && !office.logIsIntact) { meddled() }
+        }
+        door.open { [weak self] words, pid in
+            guard let self else { return ["error": "Lurch is closing."] }
+            let who = sentry.caller(pid)        // before the main thread: this can take a moment
+            return DispatchQueue.main.sync { self.answer(words, from: who) }
+        }
         sentry.onFinding = { [weak self] f, id, show in
             let issue = Issue(id: f.key, alert: .security(f), proc: id, appPath: nil,
-                              name: (f.program as NSString).lastPathComponent, finding: f, show: show)
+                              name: f.kind == .agentTool ? "AI agent" : (f.program as NSString).lastPathComponent, finding: f, show: show)
             self?.queue.async { self?.post(issue, kind: "security", detail: f.title, news: true) }
         }
         sentry.start()
+    }
+
+    private func answer(_ words: [String], from who: Caller) -> [String: Any] {
+        office.answer(words, from: who, open: issues.compactMap(\.finding), act: { f, a in
+            self.perform(f.kind == .update ? .ignore : a, issueID: f.key)
+        }, asked: { f, w in
+            guard let i = self.issues.first(where: { $0.id == f.key }) else { return }
+            self.onWish?("\(w.who) wants to \(w.action == .allow ? "allow" : "stop") something", "\(f.title). “\(w.why)”", i)
+        })
+    }
+
+    private func meddled() {
+        let f = Finding(kind: .memory, program: "Lurch", title: "Something wrote in Lurch's own files",
+                        body: "It could have made him keep quiet about something, or hidden what an agent decided. What he remembers is back as it was.",
+                        advice: "No other program should do this. If an AI agent is at work, look at what it has been doing.", key: "memory|\(Int(Date().timeIntervalSince1970))")
+        issues.removeAll { $0.finding?.kind == .memory }
+        queue.async { self.post(Issue(id: f.key, alert: .security(f), proc: nil, appPath: nil, name: "Lurch", finding: f), kind: "security", detail: f.title, news: true) }
     }
 
     func stop() {
@@ -297,6 +331,7 @@ final class Engine: ObservableObject {
     private func over(_ id: String) {
         DispatchQueue.main.async {
             self.issues.removeAll { $0.id == id }
+            self.office.over(id)
             self.onOver?(id)
         }
     }
@@ -327,6 +362,7 @@ final class Engine: ObservableObject {
             if action != .ignore { message = "That had already calmed down." }
             return
         }
+        if let f = issue.finding, [.ignore, .allow, .stopIt].contains(action) { office.settled(f, action) }
         switch action {
         case .ignore:
             if let f = issue.finding { allow(f) }
@@ -367,7 +403,10 @@ final class Engine: ObservableObject {
         }
     }
 
-    private func allow(_ f: Finding) { f.kind.isAboutAProgram ? sentry.allow(f) : auditor.allow(f) }
+    private func allow(_ f: Finding) {
+        if f.kind == .memory { return }
+        f.kind.isAboutAProgram ? sentry.allow(f) : auditor.allow(f)
+    }
 
     private static func showSettings(_ f: Finding) {
         if f.kind == .certificate, let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.keychainaccess") {

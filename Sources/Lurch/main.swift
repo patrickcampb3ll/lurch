@@ -33,6 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         // One category per set of buttons.
         engine.onIssue = { [weak self] in self?.notify($0) }
         engine.onDeed = { [weak self] in self?.notify(title: "Lurch looked after Chrome", body: $0, id: UUID().uuidString, category: "") }
+        engine.onWish = { [weak self] title, body, i in self?.notify(title: title, body: body, id: i.id, category: Self.category(i.alert.actions)) }
         engine.onOver = { center.removeDeliveredNotifications(withIdentifiers: [$0]) }
         center.setNotificationCategories(Set(Self.buttonSets.map { set in
             UNNotificationCategory(identifier: Self.category(set), actions: set.map {
@@ -116,9 +117,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 enum TestHooks {
     static func start(_ engine: Engine) {
         let d = UserDefaults.standard
-        if let wanted = d.string(forKey: "autoAction").flatMap(Action.init(rawValue:)) {
+        // Only in a test: anyone can start the app with arguments.
+        if let own = d.string(forKey: "supportDir").map({ ($0 as NSString).deletingLastPathComponent }), let wanted = d.string(forKey: "autoAction").flatMap(Action.init(rawValue:)) {
             Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
-                if !engine.working, let i = engine.issues.first(where: { $0.alert.actions.contains(wanted) }) {
+                if !engine.working, let i = engine.issues.first(where: { $0.alert.actions.contains(wanted) && ($0.show?.contains(own) ?? true) }) {
                     engine.perform(wanted, issueID: i.id)
                 }
             }
@@ -145,6 +147,10 @@ enum TestHooks {
         v.cacheDisplay(in: v.bounds, to: rep)
         try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
     }
+}
+
+if CommandLine.arguments.count > 1, CommandLine.arguments[1] == "ctl" {
+    exit(Door.knock(Array(CommandLine.arguments.dropFirst(2).prefix { $0 != "-supportDir" })))
 }
 
 if let path = UserDefaults.standard.string(forKey: "renderIcon") {

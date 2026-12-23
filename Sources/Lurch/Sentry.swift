@@ -8,22 +8,29 @@ final class Sentry {
     struct Summary: Equatable {
         var running = 0
         var unverified: [String] = []       // paths
+        var agents: [Agent] = []
+        var candidates: [Admin] = []        // signed agents that could be put in charge
+        struct Agent: Equatable { var name: String; var isRunning: Bool; var started: Int; var most: [String] }
     }
     private struct State: Codable {
         var allowed: Set<String> = []
         var startup: [String: StartupItem]?     // nil until the first look
+        var tools: [AgentTool]?                 // the same
     }
     private struct Seen {
         var program: Program
         var at: TimeInterval
+        var agent: String?      // the one that started it
+        var isAgent: String?    // the one it is itself: worked out once, it is asked for often
     }
 
     var onFinding: ((Finding, ProcID?, String) -> Void)?    // the last is the file to show
     var onGone: ((String) -> Void)?
+    var onMeddling: (() -> Void)?       // something else wrote in his files
     var onSummary: ((Summary) -> Void)?
 
     private let queue = DispatchQueue(label: "sentry", qos: .utility)
-    private let file: URL
+    private let file: KeptFile
     private let home = FileManager.default.homeDirectoryForCurrentUser.path
     private var state: State
     private var seen: [Int32: Seen] = [:]
@@ -31,13 +38,16 @@ final class Sentry {
     private var reported: Set<String> = []
     private var startupIssues: [String: (item: StartupItem, key: String)] = [:]     // by plist
     private var helpers: Set<String> = []
+    private var work: [String: [String: Int]] = [:]      // by agent, then program
+    private var toolIssues: [String: AgentTool] = [:]    // by key
+    private var toolFiles: [String: (at: Date?, tools: [AgentTool])] = [:]
     private var timer: DispatchSourceTimer?
     private var ticks = 0
     private var summary = Summary()
 
     init(folder: URL) {
-        file = folder.appendingPathComponent("guard.json")
-        state = (try? JSONDecoder().decode(State.self, from: Data(contentsOf: file))) ?? State()
+        file = KeptFile(folder.appendingPathComponent("guard.json"))
+        state = file.read().flatMap { try? JSONDecoder().decode(State.self, from: $0) } ?? State()
     }
 
     func start() {
@@ -55,7 +65,31 @@ final class Sentry {
                 self.state.startup?[path] = issue.item
                 self.startupIssues[path] = nil
             }
+            if let t = self.toolIssues.removeValue(forKey: f.key) {
+                self.state.tools?.removeAll { $0.id == t.id }
+                self.state.tools?.append(t)
+            }
             self.save()
+        }
+    }
+
+    /// Which agent a program belongs to: the nearest one above it. Not for the main thread.
+    func caller(_ pid: Int32) -> Caller {
+        queue.sync {
+            let all = Dictionary(Self.list().map { ($0.id.pid, $0) }, uniquingKeysWith: { a, _ in a })
+            var next = all[pid], steps = 0
+            while let p = next, p.id.pid > 1, steps < 30 {
+                let path = Self.path(p.id.pid)
+                let (maker, team) = self.maker(p.id.pid, path)
+                let program = Program(id: p.id, ppid: p.ppid, group: p.group, path: path, arguments: Self.arguments(p.id.pid), maker: maker, team: team)
+                if let a = Agents.name(of: program) {
+                    let signed = Governance.candidate(program) != nil
+                    return Caller(agent: a, team: signed ? team : nil, maker: signed ? maker : .unverified)
+                }
+                next = all[p.ppid]
+                steps += 1
+            }
+            return Caller(agent: nil, team: nil, maker: .unknown)
         }
     }
 
@@ -83,8 +117,7 @@ final class Sentry {
     }
 
     private func save() {
-        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? JSONEncoder().encode(state).write(to: file, options: .atomic)
+        if let d = try? JSONEncoder().encode(state) { file.write(d) }
     }
 
     // MARK: Looking (on `queue`)
@@ -109,26 +142,47 @@ final class Sentry {
             var program = Program(id: p.id, ppid: p.ppid, group: p.group, path: path,
                                   arguments: Self.arguments(p.id.pid), maker: maker, team: team)
             if p.ppid > 1 { program.isPiped = Self.readsFromPipe(p.id.pid) }
-            seen[p.id.pid] = Seen(program: program, at: seen[p.id.pid]?.at ?? now)
+            seen[p.id.pid] = Seen(program: program, at: seen[p.id.pid]?.at ?? now, agent: seen[p.id.pid]?.agent, isAgent: Agents.name(of: program))
             fresh.append(program)
         }
         for p in fresh {
+            // Remembered from the first sight: whoever started it may end before it does.
+            if let a = seen[p.id.pid]?.agent ?? agent(above: p) {
+                if seen[p.id.pid]?.agent == nil, seen[p.id.pid]?.isAgent == nil { work[a, default: [:]][p.name, default: 0] += 1 }
+                seen[p.id.pid]?.agent = a
+            }
+        }
+        for p in fresh {
+            let agent = seen[p.id.pid]?.agent
+            if let agent, let f = Agents.check(p, agent: agent, home: agentHome) { report(f, p.id, p.path, agent) }
             let group = seen.values.filter { $0.program.group == p.group && now - $0.at < 10 }.map(\.program)
             for f in Rules.check(p, parent: seen[p.ppid]?.program, group: group, helpers: helpers, home: home) {
-                report(f, p.id, p.path)
+                report(agent.map { f.adding("\($0) started it.") } ?? f, p.id, p.path, agent)
             }
         }
         if ticks % 10 == 0 { lookAtStartup() }
+        if ticks % 10 == 5 { lookAtTools() }
+        if ticks % 5 == 4, file.putBack() { DispatchQueue.main.async { self.onMeddling?() } }
         ticks += 1
         let odd = Set(seen.values.filter { $0.program.maker == .unverified || $0.program.maker == .tampered }.map(\.program.path)).sorted()
-        let s = Summary(running: seen.count, unverified: odd)
-        if s.unverified != summary.unverified || abs(s.running - summary.running) > 4 || ticks == 1 {
+        let here = Set(seen.values.compactMap(\.isAgent))
+        let agents = here.union(work.keys).sorted().map { a -> Summary.Agent in
+            let w = work[a] ?? [:]
+            return .init(name: a, isRunning: here.contains(a), started: w.values.reduce(0, +),
+                         most: w.sorted { ($1.value, $0.key) < ($0.value, $1.key) }.prefix(3).map { "\($0.key) \($0.value)" })
+        }
+        let able = seen.values.filter { $0.isAgent != nil }.compactMap { Governance.candidate($0.program) }
+        let candidates = Dictionary(able.map { ($0.agent, $0) }, uniquingKeysWith: { a, _ in a }).values.sorted { $0.agent < $1.agent }
+        let s = Summary(running: seen.count, unverified: odd, agents: agents, candidates: candidates)
+        if s.unverified != summary.unverified || s.candidates != summary.candidates || s.agents != summary.agents || abs(s.running - summary.running) > 4 || ticks == 1 {
             summary = s
             DispatchQueue.main.async { self.onSummary?(s) }
         }
     }
 
-    private func report(_ f: Finding, _ id: ProcID?, _ show: String) {
+    private func report(_ f: Finding, _ id: ProcID?, _ show: String, _ agent: String? = nil) {
+        var f = f
+        f.agent = agent
         guard !state.allowed.contains(f.key), reported.insert(f.key).inserted else { return }
         DispatchQueue.main.async { self.onFinding?(f, id, show) }
     }
@@ -151,6 +205,61 @@ final class Sentry {
         }
         let kept = known.filter { items[$0.key] != nil }
         if kept.count != known.count { state.startup = kept; save() }     // removed: if it comes back, that is news
+    }
+
+    // MARK: AI agents
+
+    /// Tests use a made-up home folder.
+    private var agentHome: String { UserDefaults.standard.string(forKey: "agentHome") ?? home }
+
+    private func agent(above p: Program) -> String? {
+        var next = seen[p.ppid], steps = 0
+        while let s = next, steps < 30 {
+            if let a = s.isAgent ?? s.agent { return a }
+            next = seen[s.program.ppid]
+            steps += 1
+        }
+        return nil
+    }
+
+    private func lookAtTools() {
+        let d = UserDefaults.standard
+        guard d.string(forKey: "supportDir") == nil || d.string(forKey: "agentHome") != nil else { return }
+        let now = agentTools()
+        guard let known = state.tools else { state.tools = now; return save() }
+        for (key, t) in toolIssues where !now.contains(t) {
+            toolIssues[key] = nil
+            reported.remove(key)
+            DispatchQueue.main.async { self.onGone?(key) }
+        }
+        for t in now where !known.contains(t) {
+            let f = t.finding(changed: known.contains { $0.id == t.id })
+            guard toolIssues[f.key] == nil else { continue }
+            toolIssues[f.key] = t
+            report(f, nil, t.file)
+        }
+        let kept = known.filter { k in now.contains { $0.id == k.id } }
+        if kept.count != known.count { state.tools = kept; save() }
+    }
+
+    private func agentTools() -> [AgentTool] {
+        [("/.claude.json", "Claude Code"), ("/.claude/settings.json", "Claude Code"), ("/.cursor/mcp.json", "Cursor"),
+         ("/.gemini/settings.json", "Gemini"), ("/Library/Application Support/Claude/claude_desktop_config.json", "Claude"),
+         ("/.codex/config.toml", "Codex")].flatMap { place, agent -> [AgentTool] in
+            let path = agentHome + place
+            let at = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
+            let before = toolFiles[path]
+            if let before, before.at == at { return before.tools }
+            var tools: [AgentTool] = []
+            if at != nil {
+                guard let data = FileManager.default.contents(atPath: path) else { return before?.tools ?? [] }
+                if path.hasSuffix(".toml") { tools = AgentTool.read(toml: String(decoding: data, as: UTF8.self), agent: agent, file: path) }
+                else if let j = try? JSONSerialization.jsonObject(with: data) as? [String: Any] { tools = AgentTool.read(json: j, agent: agent, file: path) }
+                else { return before?.tools ?? [] }      // half written: look again next time
+            }
+            toolFiles[path] = (at, tools)
+            return tools
+        }
     }
 
     static func startupItems() -> [String: StartupItem] {

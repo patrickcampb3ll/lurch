@@ -72,8 +72,8 @@ public struct Alert {
 
     static func actions(_ f: Finding) -> [Action] {
         switch f.kind {
-        case .startup: return [.allow, .showInFinder]
-        case .intercepted, .router, .hosts, .extensions: return [.allow]
+        case .startup, .agentTool: return [.allow, .showInFinder]
+        case .memory, .intercepted, .router, .hosts, .extensions: return [.allow]
         case .certificate, .proxy, .dns, .protection: return [.allow, .showMe]
         case .update: return f.program == "Google Chrome" ? [.ignore, .restartChrome] : [.ignore, .showMe]
         default: return [.allow, .showInFinder, .stopIt]

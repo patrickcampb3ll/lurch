@@ -4,10 +4,13 @@ import SwiftUI
 
 struct PanelView: View {
     @ObservedObject var engine: Engine
+    @ObservedObject var office: Office
     @AppStorage("onHisOwn") private var onHisOwn = false
     @AppStorage("online") private var online = true
     @AppStorage("notify") private var notify = true
     @State private var atLogin = SMAppService.mainApp.status == .enabled
+
+    init(engine: Engine) { self.engine = engine; office = engine.office }
 
     private let shown = 3       // more than this would run off the screen
 
@@ -16,7 +19,7 @@ struct PanelView: View {
             banner
             VStack(alignment: .leading, spacing: 12) {
                 header
-                ForEach(engine.issues.prefix(shown)) { IssueView(issue: $0, engine: engine) }
+                ForEach(engine.issues.prefix(shown)) { IssueView(issue: $0, engine: engine, wish: office.wishes[$0.id]) }
                 if engine.issues.count > shown {
                     Text("and \(engine.issues.count - shown) more").font(.caption).foregroundStyle(Style.faint)
                 }
@@ -42,6 +45,10 @@ struct PanelView: View {
                 rule
                 VStack(spacing: 8) {
                     programs
+                    agents
+                    if let a = office.admin {
+                        row("person.badge.key", "Admin agent", !office.logIsIntact ? "\(a.agent), log was changed" : a.agent + (office.alone ? ", small decisions" : ", asks first"))
+                    }
                     if Auditor.isOn {
                         row("network", "Network", engine.audit.network)
                         if let e = engine.audit.extensions { row("puzzlepiece.extension", "Extensions", e) }
@@ -101,6 +108,18 @@ struct PanelView: View {
                 Toggle("Look After Chrome While I'm Away", isOn: $onHisOwn)
                 Toggle("Look Up Updates Online", isOn: $online)
                 Divider()
+                Menu("Admin Agent") {
+                    Button(office.admin == nil ? "✓ None" : "None") { office.appoint(nil) }.disabled(office.admin == nil)
+                    ForEach(choices, id: \.agent) { a in
+                        Button((office.admin == a ? "✓ " : "") + a.agent) { if office.admin != a { office.appoint(a) } }
+                    }
+                    if office.admin != nil {
+                        Divider()
+                        Toggle("Let It Make Small Decisions", isOn: Binding(get: { office.alone }, set: { office.trust($0) }))
+                        Button("Show the Log") { NSWorkspace.shared.activateFileViewerSelecting([office.log]) }
+                    }
+                }
+                Divider()
                 Toggle("Notifications", isOn: $notify)
                 Toggle("Open at Login", isOn: $atLogin)
                 Divider()
@@ -117,6 +136,11 @@ struct PanelView: View {
             do { try on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister() } catch {}
             atLogin = SMAppService.mainApp.status == .enabled
         }
+    }
+
+    private var choices: [Admin] {
+        let here = engine.programs.candidates
+        return here + [office.admin].compactMap { $0 }.filter { !here.contains($0) }
     }
 
     @ViewBuilder private var programs: some View {
@@ -141,6 +165,24 @@ struct PanelView: View {
         }
     }
 
+    @ViewBuilder private var agents: some View {
+        let all = engine.programs.agents
+        if !all.isEmpty {
+            DisclosureGroup {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(all, id: \.name) { a in
+                        Text("\(a.name): " + (a.started == 0 ? "nothing started" : "\(a.started) started, mostly \(a.most.joined(separator: ", "))"))
+                            .font(.caption).foregroundStyle(Style.faint).lineLimit(1).truncationMode(.tail)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 4)
+            } label: {
+                row("sparkles", "AI agents", "\(all.filter(\.isRunning).count) here, \(all.map(\.started).reduce(0, +)) programs started")
+            }
+        }
+    }
+
     private func row(_ icon: String, _ label: String, _ value: String) -> some View {
         HStack {
             Image(systemName: icon).frame(width: 18).foregroundStyle(Style.faint)
@@ -154,12 +196,16 @@ struct PanelView: View {
 struct IssueView: View {
     let issue: Issue
     let engine: Engine
+    var wish: Office.Wish?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(issue.alert.title).fontWeight(.semibold)
             Text(issue.alert.body).font(.callout)
             Text(issue.alert.advice).font(.caption).foregroundStyle(Style.faint)
+            if let w = wish {
+                Text("\(w.who) would choose \(w.action.rawValue): “\(w.why)”").font(.callout).italic()
+            }
             HStack {
                 Spacer()
                 ForEach(issue.alert.actions, id: \.self) { a in

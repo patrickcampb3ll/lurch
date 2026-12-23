@@ -1,5 +1,19 @@
 # Changes
 
+## 0.6
+
+- Admin Agent: put one signed AI agent in charge of Lurch from the gear menu. It can read the alerts, allow and stop through `Lurch ctl`.
+- Governance: its signature is checked on every request, big decisions wait for you, it can't judge its own doings or change its limits, and every decision is in a log that shows when it was changed.
+- Lurch notices when another program writes in his files, and puts them back.
+- Faster at spotting what agents start.
+
+## 0.5
+
+- Watches AI agents such as Claude Code, Codex, Cursor and Gemini: which are here, and what they start.
+- Warns when a program started by an agent goes for SSH keys, cloud keys, saved passwords or the keychain, and when an agent's list of tools or hooks changes.
+- Every other warning about a program says which agent started it, if one did.
+- Open source under the MIT licence.
+
 ## 0.4
 
 - Warns when someone may be reading your connections: a secure connection signed by an unknown authority, extra trusted certificates, proxies, another device answering as your router, changed DNS, and redirected websites.

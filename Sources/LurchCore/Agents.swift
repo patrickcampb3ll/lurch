@@ -1,0 +1,132 @@
+import CryptoKit
+import Foundation
+
+/// AI agents: programs that decide for themselves what to run.
+public enum Agents {
+    static let commands = ["claude": "Claude Code", "codex": "Codex", "gemini": "Gemini", "copilot": "Copilot", "cursor-agent": "Cursor",
+                           "aider": "Aider", "goose": "Goose", "opencode": "OpenCode", "amp": "Amp"]
+    static let apps = ["/Claude.app/": "Claude", "/Cursor.app/": "Cursor", "/Windsurf.app/": "Windsurf", "/Codex.app/": "Codex",
+                       "/Antigravity.app/": "Antigravity"]
+
+    /// The agent this program is, if it is one.
+    public static func name(of p: Program) -> String? {
+        if let a = apps.first(where: { p.path.contains($0.key) }) { return a.value }
+        if p.path.contains("/claude/versions/") { return "Claude Code" }
+        if let n = commands[p.name] { return n }
+        func last(_ s: String) -> String { (s as NSString).lastPathComponent }
+        if let first = p.arguments.first, p.maker != .apple, let n = commands[last(first)] { return n }
+        // Many are scripts: node /opt/homebrew/bin/gemini
+        guard ["node", "bun", "python3", "python", "Python"].contains(p.name), p.arguments.count > 1 else { return nil }
+        return commands[last(p.arguments[1])]
+    }
+
+    /// Which kind of secret a path leads to.
+    static func secret(_ argument: String, home: String) -> String? {
+        guard argument.count < 1000, !argument.contains(where: \.isWhitespace) || argument.hasPrefix(home),
+              let from = argument.firstIndex(where: { $0 == "/" || $0 == "~" }) else { return nil }
+        var path = String(argument[from...])
+        if path.hasPrefix("~/") { path = home + path.dropFirst() }
+        guard path.hasPrefix(home + "/") else { return nil }
+        let rel = String(path.dropFirst(home.count + 1)), name = (rel as NSString).lastPathComponent
+        if rel.hasPrefix(".ssh/") {
+            return name.hasSuffix(".pub") || name.hasPrefix("known_hosts") || ["config", "authorized_keys"].contains(name) ? nil : "your SSH keys"
+        }
+        if rel.hasPrefix("Library/Application Support/Google/Chrome/") {
+            return name.hasPrefix("Login Data") ? "the passwords saved in Chrome" : name.hasPrefix("Cookies") ? "your Chrome sign-ins" : nil
+        }
+        return [("Library/Keychains/", "your keychain"), (".aws/credentials", "your Amazon cloud keys"), (".config/gcloud/", "your Google cloud keys"),
+                (".gnupg/", "your encryption keys"), (".netrc", "your saved sign-ins"), (".config/gh/hosts.yml", "your GitHub sign-in")]
+            .first { rel.hasPrefix($0.0) }?.1
+    }
+
+    /// `agent` is the one that started this program, directly or through others.
+    public static func check(_ p: Program, agent: String, home: String) -> Finding? {
+        // A shell's own arguments are whole scripts; what it starts is looked at by itself.
+        // An agent inside an agent answers for itself: what it starts is looked at.
+        guard name(of: p) == nil, !Rules.shells.contains(p.name), !["ssh", "ssh-add", "ssh-keygen", "ssh-agent", "gpg", "aws", "gcloud", "gh"].contains(p.name) else { return nil }
+        var args = Array(p.arguments.dropFirst())
+        if ["scp", "sftp"].contains(p.name), let i = args.firstIndex(of: "-i"), i + 1 < args.count { args.removeSubrange(i...i + 1) }
+        var what = args.lazy.compactMap { secret($0, home: home) }.first
+        if p.name == "security", let verb = args.first, verb.hasPrefix("find-"), verb.hasSuffix("-password"), args.contains("-w") || args.contains("-g") {
+            // Agents keep their own sign-in in the keychain.
+            let own = agent.split(separator: " ")[0].lowercased()
+            if !args.contains(where: { $0.lowercased().contains(own) }) { what = "a password in your keychain" }
+        }
+        guard let what else { return nil }
+        let sends = ["curl", "wget", "nc", "ncat", "scp", "sftp", "rsync"].contains(p.name)
+        return Finding(kind: .agentSecrets, program: p.path,
+            title: sends ? "\(agent) may be sending out \(what)" : "\(agent) is reaching for \(what)",
+            body: "It started \(p.name), which was pointed at \(what).",
+            advice: "If you asked for this, choose Allow. If not, a web page or file may have tricked it: choose Stop It, end the agent's session, and replace those keys or passwords.",
+            key: "agentSecrets|\(agent)|\(p.name)|\(what)")
+    }
+}
+
+/// A program or service that an agent was given, or a command it runs by itself.
+public struct AgentTool: Codable, Equatable {
+    public var agent: String
+    public var file: String
+    public var name: String
+    public var runs: String         // the program's name or the service's host, never the arguments: they can hold keys
+    public var mark: String         // changes when anything about it changes
+    public var id: String { "\(file)|\(name)" }
+
+    static func mark(_ x: Any) -> String {
+        let d = (try? JSONSerialization.data(withJSONObject: x, options: [.sortedKeys, .fragmentsAllowed])) ?? Data()
+        return SHA256.hash(data: d).prefix(8).map { String(format: "%02x", $0) }.joined()
+    }
+    static func brief(_ command: String) -> String {
+        (command.split(whereSeparator: \.isWhitespace).first.map(String.init) as NSString?)?.lastPathComponent ?? "something"
+    }
+
+    /// Reads the settings files of Claude, Claude Code, Cursor and Gemini.
+    public static func read(json: [String: Any], agent: String, file: String) -> [AgentTool] {
+        var out: [String: AgentTool] = [:]
+        func add(_ servers: Any?) {
+            for (name, s) in servers as? [String: [String: Any]] ?? [:] {
+                let runs = (s["command"] as? String).map(brief) ?? (s["url"] as? String ?? s["httpUrl"] as? String).map(Rules.host) ?? "something"
+                // Only what it runs: some agents write notes of their own beside it.
+                let mark = mark(["command", "args", "url", "httpUrl"].map { s[$0] ?? "" })
+                let t = AgentTool(agent: agent, file: file, name: name, runs: runs, mark: mark)
+                out[t.id + mark] = t
+            }
+        }
+        add(json["mcpServers"])
+        for p in (json["projects"] as? [String: [String: Any]] ?? [:]).values { add(p["mcpServers"]) }
+        for (event, groups) in json["hooks"] as? [String: [[String: Any]]] ?? [:] {
+            for h in groups.flatMap({ $0["hooks"] as? [[String: Any]] ?? [] }) {
+                guard let c = h["command"] as? String else { continue }
+                let t = AgentTool(agent: agent, file: file, name: "\(event) hook", runs: brief(c), mark: mark(c))
+                out[t.id + t.mark] = t
+            }
+        }
+        return out.values.sorted { ($0.id, $0.mark) < ($1.id, $1.mark) }
+    }
+
+    /// Codex keeps its tools in a TOML file; this reads just the parts about them.
+    public static func read(toml: String, agent: String, file: String) -> [AgentTool] {
+        var parts: [String: [String]] = [:], current: String?
+        for raw in toml.split(separator: "\n") {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if line.hasPrefix("[") {
+                let name = line.trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+                current = name.hasPrefix("mcp_servers.") ? String(name.dropFirst(12)).trimmingCharacters(in: CharacterSet(charactersIn: "\"")) : nil
+                if current?.contains(".") == true { current = nil }      // settings of a tool, such as its environment
+                if let c = current { parts[c] = [] }
+            } else if let c = current, ["command", "args", "url"].contains(where: { line.hasPrefix($0) }) { parts[c]?.append(line) }
+        }
+        return parts.sorted { $0.key < $1.key }.map { name, lines in
+            func value(_ key: String) -> String? {
+                lines.first { $0.hasPrefix(key) }?.split(separator: "=", maxSplits: 1).last?.trimmingCharacters(in: CharacterSet(charactersIn: " \"'"))
+            }
+            return AgentTool(agent: agent, file: file, name: name, runs: value("command").map(brief) ?? value("url").map(Rules.host) ?? "something", mark: mark(lines))
+        }
+    }
+
+    public func finding(changed: Bool) -> Finding {
+        Finding(kind: .agentTool, program: file, title: changed ? "One of \(agent)'s tools was changed" : "\(agent) was given a new tool",
+                body: "“\(name)” now runs \(runs) when \(agent) works, with what \(agent) may do.",
+                advice: "This is normal if you just added it. If you didn't, something is trying to use your agent against you: choose Show in Finder and take it out of that file.",
+                key: "agentTool|\(id)|\(mark)")
+    }
+}

@@ -14,6 +14,16 @@ The rules are in `Guard.swift`, each with a test. They only judge behaviour; the
 
 Blocking programs before they run needs Apple's Endpoint Security permission, which Lurch does not have.
 
+## AI agents
+
+`Agents.swift` knows agents by their path or command name. `Sentry.swift` follows each new program up through its parents to the agent that started it, and remembers that, because the parents may end first. Only a program's separate arguments are checked for secret places. A shell's arguments are whole scripts, so they are skipped and the programs the shell starts are checked instead. Programs that need keys to work, such as `ssh`, are left alone.
+
+Tools (MCP servers) and hooks are read from the settings files of Claude, Claude Code, Codex, Cursor and Gemini. Those present at the first look count as known.
+
+## The admin agent
+
+`Door.swift` opens a socket that only the same user can reach, and gets the caller's process from macOS. `Sentry.caller` climbs from there to the nearest agent and checks its signature. A script such as Gemini can't be appointed, because its signature is the one of Node. `Governance.swift` holds the limits and is tested; `Office.swift` applies them and keeps the log.
+
 ## The network, extensions and updates
 
 `Auditor.swift` reads the facts and `Audit.swift` judges them, each rule with a test. How the Mac was set up at the first look counts as normal for DNS, the hosts file and extensions. Extra certificates and proxies are reported even then.

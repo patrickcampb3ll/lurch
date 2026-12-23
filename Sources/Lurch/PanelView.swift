@@ -161,6 +161,7 @@ struct PanelView: View {
                 Toggle("Notifications", isOn: $notify)
                 Toggle("Open at Login", isOn: $atLogin)
                 Divider()
+                Button("Sice It, $19…", action: sice)
                 Button("Quit Lurch") { NSApp.terminate(nil) }
             } label: {
                 Image(systemName: "gearshape").foregroundStyle(Style.text)
@@ -174,6 +175,10 @@ struct PanelView: View {
             do { try on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister() } catch {}
             atLogin = SMAppService.mainApp.status == .enabled
         }
+    }
+
+    private func sice() {
+        if let u = URL(string: "https://paypal.me/patrickcampb3ll/19USD") { NSWorkspace.shared.open(u) }
     }
 
     private var choices: [Admin] {

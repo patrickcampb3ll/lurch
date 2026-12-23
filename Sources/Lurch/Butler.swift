@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// A tall, gloomy butler from the chest up, on a 200 by 200 field. Drawn from scratch.
+/// A tall, gloomy butler in dark glasses and a long coat, from the chest up, on a 200 by 200 field. Drawn from scratch.
 enum Butler {
     static func draw(_ g: GraphicsContext, in r: CGRect, trouble: Bool) {
         var c = g
@@ -20,15 +20,20 @@ enum Butler {
         }
         func box(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGRect { CGRect(x: x, y: y, width: w, height: h) }
 
-        // Coat with big square shoulders, shirt and bow tie.
+        // A long black coat, open over a black shirt.
         c.fill(shape([(2, 202), (10, 158), (28, 146), (76, 134), (124, 134), (172, 146), (190, 158), (198, 202)]), with: .color(coat))
-        c.fill(shape([(78, 134), (122, 134), (104, 202), (96, 202)]), with: .color(Color(red: 0.62, green: 0.64, blue: 0.62)))
-        c.fill(shape([(76, 133), (62, 152), (74, 160), (92, 202), (97, 202)]), with: .color(lapel))
-        c.fill(shape([(124, 133), (138, 152), (126, 160), (108, 202), (103, 202)]), with: .color(lapel))
-        c.fill(shape([(82, 112), (118, 112), (120, 138), (80, 138)]), with: .color(shade))
-        c.fill(shape([(98, 142), (78, 133), (78, 153)]), with: .color(coat))
-        c.fill(shape([(102, 142), (122, 133), (122, 153)]), with: .color(coat))
-        c.fill(Path(roundedRect: box(95, 137, 10, 11), cornerRadius: 2), with: .color(coat))
+        c.fill(shape([(82, 112), (118, 112), (122, 146), (100, 160), (78, 146)]), with: .color(shade))
+        c.fill(shape([(80, 143), (100, 157), (120, 143), (126, 202), (74, 202)]), with: .color(Color(red: 0.040, green: 0.045, blue: 0.054)))
+        for side in [CGFloat(-1), 1] {
+            func at(_ x: CGFloat, _ y: CGFloat) -> (CGFloat, CGFloat) { (100 + side * x, y) }
+            let edge = Color(red: 0.20, green: 0.22, blue: 0.24).opacity(side > 0 ? 1 : 0.6)
+            // Lapels down to the hem, and a plain collar that stands up a little beside the neck.
+            let front = shape([at(24, 140), at(41, 156), at(31, 164), at(36, 170), at(15, 202), at(6, 202)])
+            c.fill(front, with: .color(lapel))
+            let collar = shape([at(21, 121), at(30, 125), at(43, 146), at(30, 156), at(15, 146)])
+            c.fill(collar, with: .linearGradient(Gradient(colors: [Color(red: 0.090, green: 0.098, blue: 0.112), Color(red: 0.045, green: 0.050, blue: 0.060)]), startPoint: CGPoint(x: 100, y: 121), endPoint: CGPoint(x: 100, y: 156)))
+            c.stroke(collar, with: .color(edge.opacity(0.35)), lineWidth: 0.6)
+        }
 
         // Long, heavy-jawed head.
         // Ears: big, growing out of the head from brow to nose, with a fold inside.
@@ -65,14 +70,24 @@ enum Butler {
             s.fill(Path(ellipseIn: box(72, 58, 25, 19)), with: .color(shade))
             s.fill(Path(ellipseIn: box(103, 58, 25, 19)), with: .color(shade))
         }
-        let eye = trouble ? Color(red: 0.86, green: 0.22, blue: 0.16) : Color(red: 0.78, green: 0.80, blue: 0.76)
-        for x in [CGFloat(79), 110] {
-            c.fill(Path(ellipseIn: box(x, 65, 11, 8)), with: .color(eye))
-            c.fill(Path(box(x - 1, 64, 13, 4.6)), with: .color(Color(red: 0.24, green: 0.265, blue: 0.265)))   // heavy lids
-        }
         c.fill(shape([(70, 57), (96, 57), (96, 62), (70, 62)]), with: .color(coat))
         c.fill(shape([(130, 57), (104, 57), (104, 62), (130, 62)]), with: .color(coat))
         c.fill(shape([(97, 66), (103, 66), (107, 91), (93, 91)]), with: .color(shade.opacity(0.45)))
+
+        // Narrow black glasses. What little shows in them turns red when something is wrong.
+        let glint = trouble ? Color(red: 0.90, green: 0.20, blue: 0.14) : Color(red: 0.72, green: 0.76, blue: 0.74)
+        c.fill(Path(box(63, 63, 74, 3.4)), with: .color(.black))
+        for side in [CGFloat(-1), 1] {
+            func at(_ x: CGFloat, _ y: CGFloat) -> (CGFloat, CGFloat) { (100 + side * x, y) }
+            let glass = shape([at(4, 63), at(35, 63), at(32.5, 75), at(27, 79), at(11, 79), at(6.5, 74)])
+            c.fill(glass, with: .linearGradient(Gradient(colors: [.black, Color(red: 0.07, green: 0.08, blue: 0.09)]), startPoint: CGPoint(x: 100, y: 63), endPoint: CGPoint(x: 100, y: 80)))
+            c.drawLayer { l in
+                l.clip(to: glass)
+                let x = 100 + side * 20
+                l.addFilter(.blur(radius: r.width / 200))
+                l.fill(shape([(x + 3, 62), (x + 9, 62), (x - 1, 80), (x - 7, 80)]), with: .color(glint.opacity(trouble ? 0.9 : 0.2)))
+            }
+        }
 
         // A mouth with no opinion.
         var mouth = Path()
@@ -122,23 +137,29 @@ enum MenuBarIcon {
                 ear.close()
                 ear.fill()
             }
-            // Bow tie.
+            // The collar of his coat.
             for s in [CGFloat(-1), 1] {
-                let wing = NSBezierPath()
-                wing.move(to: pt(9, 2.1))
-                wing.curve(to: pt(9 + 4.4 * s, 3.8), controlPoint1: pt(9 + 1.6 * s, 2.9), controlPoint2: pt(9 + 3.4 * s, 4))
-                wing.line(to: pt(9 + 4.4 * s, 0.4))
-                wing.curve(to: pt(9, 2.1), controlPoint1: pt(9 + 3.4 * s, 0.2), controlPoint2: pt(9 + 1.6 * s, 1.3))
-                wing.fill()
+                let collar = NSBezierPath()
+                collar.move(to: pt(9 + 3.3 * s, 5.2))
+                collar.line(to: pt(9 + 5.2 * s, 4.2))
+                collar.line(to: pt(9 + 7.6 * s, 0.4))
+                collar.line(to: pt(9 + 0.9 * s, 0.4))
+                collar.close()
+                collar.fill()
             }
             if trouble { face.fill() } else { face.stroke() }
             NSGraphicsContext.current?.compositingOperation = trouble ? .destinationOut : .sourceOver
-            // Half-closed eyes: flat on top, round below.
-            for x in [CGFloat(7.1), 10.9] {
-                let eye = NSBezierPath()
-                eye.appendArc(withCenter: pt(x, 10.8), radius: 1.1, startAngle: 180, endAngle: 0)
-                eye.close()
-                eye.fill()
+            // Dark glasses.
+            for s in [CGFloat(-1), 1] {
+                let glass = NSBezierPath()
+                glass.move(to: pt(9, 12.2))
+                glass.line(to: pt(9 + 4.1 * s, 12.2))
+                glass.line(to: pt(9 + 3.6 * s, 9.9))
+                glass.line(to: pt(9 + 1.2 * s, 9.9))
+                glass.line(to: pt(9 + 0.6 * s, 11.2))
+                glass.line(to: pt(9, 11.2))
+                glass.close()
+                glass.fill()
             }
             let mouth = NSBezierPath()
             mouth.move(to: pt(7.3, 7))

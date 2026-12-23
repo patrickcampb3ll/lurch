@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/images/icon.png" width="112" alt="Lurch"></p>
 <h1 align="center">Lurch</h1>
 <p align="center">Security for a Mac with AI on it.<br>
-<a href="https://github.com/patrickcampb3ll/lurch/releases/latest/download/Lurch.dmg"><b>Download</b></a> · <a href="https://lurch-mac.web.app">Website</a> · <a href="docs/guide.md">Full guide</a></p>
+<a href="https://paypal.me/patrickcampb3ll/19USD"><b>Sice it, $19</b></a> · <a href="https://github.com/patrickcampb3ll/lurch/releases/latest/download/Lurch.dmg">I'm a brokey, moe, $0</a> · <a href="https://lurch-mac.web.app">Website</a> · <a href="docs/guide.md">Full guide</a></p>
 <p align="center"><img src="docs/images/panel-alert.png" width="330" alt="Lurch's panel: Claude Code wants to send out your SSH keys. The buttons are Allow Once and Refuse."></p>
 
 Lurch sits in your menu bar and watches the programs, AI agents and network on your Mac. When something looks wrong, he tells you in one line, with a button to deal with it.

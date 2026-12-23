@@ -20,9 +20,13 @@ final class Engine: ObservableObject {
     @Published private(set) var message: String?
     @Published private(set) var working = false
     @Published private(set) var chromeIsOpen = false
+    @Published private(set) var deeds: [History.Entry] = []     // what he did on his own lately
+    @Published private(set) var obstacle: String?
+    @Published private(set) var power: BatteryWatch.Reading?
 
     var onIssue: ((Issue) -> Void)?
     var onOver: ((String) -> Void)?
+    var onDeed: ((String) -> Void)?
 
     let folder: URL
     private let queue = DispatchQueue(label: "watch")
@@ -33,13 +37,24 @@ final class Engine: ObservableObject {
     private var activity: NSObjectProtocol?
     private var previous: [ProcID: Double] = [:]
     private var previousAt = 0.0
-    private var restartCheckedAt = 0.0
+    private var restartTriedAt = 0.0
     private let settle: Double
+    private let battery: BatteryWatch
+    private var memo: Memo
+    private let memoFile: URL
+    private var tabPolicy = TabPolicy()
+    private var restartPolicy = RestartPolicy()
+    private var tabs: Set<ProcID> = []      // busy processes known to be Chrome tabs
+
+    /// A run with its own folder is a test: without a throwaway Chrome it may only look.
+    private static let mayAct = Chrome.testFolder != nil
+        || (UserDefaults.standard.string(forKey: "supportDir") == nil && UserDefaults.standard.string(forKey: "renderPanel") == nil)
+    private var onHisOwn: Bool { Self.mayAct && UserDefaults.standard.bool(forKey: "onHisOwn") }
 
     init() {
         let d = UserDefaults.standard
         d.register(defaults: ["every": 30.0, "window": 180.0, "cpuLimit": 50.0, "appShare": 0.5,
-                              "settle": 600.0, "dailyRestart": false, "notify": true])
+                              "settle": 600.0, "onHisOwn": d.bool(forKey: "dailyRestart"), "notify": true])     // dailyRestart: 0.1
         var rules = CPUWatch.Rules()
         rules.every = max(1, d.double(forKey: "every"))
         rules.window = d.double(forKey: "window")
@@ -47,24 +62,49 @@ final class Engine: ObservableObject {
         cpu = CPUWatch(rules: rules)
         var mem = MemoryWatch.Rules(ram: System.ram)
         mem.appShare = d.double(forKey: "appShare")
-        memory = MemoryWatch(rules: mem)
+        battery = BatteryWatch(maxGap: rules.every * 3)
+        if Chrome.testFolder != nil, d.bool(forKey: "testFast") {       // so a check takes seconds, not hours
+            tabPolicy.stopAfter = 14
+            tabPolicy.awayFor = 5
+            restartPolicy.openFor = 30
+            restartPolicy.awayFor = 5
+        }
         settle = d.double(forKey: "settle")
         folder = d.string(forKey: "supportDir").map { URL(fileURLWithPath: $0) }
             ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
                 .appendingPathComponent("Lurch")
         history = History(file: folder.appendingPathComponent("history.jsonl"))
+        memoFile = folder.appendingPathComponent("memo.json")
+        memo = Memo.load(memoFile)
+        memory = MemoryWatch(rules: mem, told: memo.told)
         worst = history.worst()
+        deeds = lately()
     }
 
     func start() {
         // Without this macOS slows our timer down, and gaps look like sleep.
         activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep,
                                                          reason: "Watching for busy apps")
+        // Slowed by a Lurch that was closed before he could undo it.
+        if Self.mayAct { queue.async { for key in self.memo.slowed { ProcID(key: key).map(self.restoreSpeed) } } }
         let t = DispatchSource.makeTimerSource(queue: queue)
         t.schedule(deadline: .now(), repeating: cpu.rules.every, leeway: .seconds(1))
         t.setEventHandler { [weak self] in self?.tick() }
         t.resume()
         timer = t
+    }
+
+    /// Before quitting: nothing should stay slow without Lurch there to undo it.
+    func stop() {
+        queue.sync {
+            timer?.cancel()
+            for key in memo.slowed { if let id = ProcID(key: key) { restoreSpeed(id) } }
+            memo.save(memoFile)
+        }
+    }
+
+    private func lately() -> [History.Entry] {
+        history.entries.filter { $0.kind == "auto" && Date().timeIntervalSince($0.date) < 86400 }.suffix(3).reversed()
     }
 
     // MARK: Watching (on `queue`)
@@ -76,27 +116,118 @@ final class Engine: ObservableObject {
         let chrome = Chrome.running(procs)
         let byPid = Dictionary(procs.map { ($0.id.pid, $0) }, uniquingKeysWith: { a, _ in a })
 
+        let before = memo
+        defer { if memo != before { memo.save(memoFile) } }
+        memo.tidy(alive: Set(procs.map(\.id.key)), now: now)
+
         for e in cpu.step(now: now, procs: procs, excuse: { self.isSettling($0, byPid, now) || self.isOffLimits($0, chrome) }) {
             switch e {
-            case .started(let x), .reminder(let x): raise(x, now: now, chrome: chrome)
+            case .started(let x):
+                let known = memo.toldProcs.contains(x.proc.id.key)
+                memo.toldProcs.insert(x.proc.id.key)
+                if memo.sparedProcs.contains(x.proc.id.key) { cpu.ignore(x.proc.id); continue }
+                if belongs(x.proc, to: chrome), Chrome.culprit(x.proc) == .chromeTab { tabs.insert(x.proc.id) }
+                if !lookAfter(x, now: now, chrome: chrome, news: !known) { raise(x, now: now, chrome: chrome, news: !known) }
+            case .reminder(let x):
+                raise(x, now: now, chrome: chrome, news: !memo.slowed.contains(x.proc.id.key))
             case .ended(let x):
-                over("cpu-\(x.proc.id.pid)-\(x.proc.id.start)")
+                tabs.remove(x.proc.id)
+                if memo.slowed.contains(x.proc.id.key) { restoreSpeed(x.proc.id) }
+                over(issueID(x.proc.id))
             }
         }
+        for x in cpu.episodes.values where tabs.contains(x.proc.id) { _ = lookAfter(x, now: now, chrome: chrome, news: false) }
 
         var apps: [String: Double] = [:]
         for p in procs { apps[p.appPath ?? p.path, default: 0] += System.footprint(p.id.pid) }
+        let chromeBytes = chrome.flatMap { apps[$0.appPath] } ?? 0
+        if let chrome { memo.settle(chrome: chrome.main.id.key, openFor: age(chrome, now), bytes: chromeBytes, settle: settle) }
         let swapUsed = System.swapUsed
         for e in memory.step(now: now, apps: apps, swapUsed: swapUsed) {
             switch e {
-            case .started(let x), .grew(let x): raise(x, chrome: chrome)
+            case .started(let x), .grew(let x):
+                memo.ignoredApps.remove(x.app)
+                raise(x, chrome: chrome, news: true)
+            case .known(let x): if !memo.ignoredApps.contains(x.app) { raise(x, chrome: chrome, news: false) }
             case .ended(let x): over("memory-\(x.app)")
             }
         }
-        show(procs, apps, swapUsed, chrome != nil, now)
-        if let chrome, UserDefaults.standard.bool(forKey: "dailyRestart"), now - restartCheckedAt > 600 {
-            restartCheckedAt = now
-            if RestartPolicy().reasonNot(chrome.facts) == nil { restart(chrome, inBackground: true) }
+        memo.told = memory.told
+
+        let byApp = show(procs, apps, swapUsed, chrome != nil, now)
+        let reading = System.battery
+        DispatchQueue.main.async { self.power = reading }
+        if let f = battery.step(now: now, reading: reading, apps: byApp) { raise(f, procs, chrome) }
+        else if reading == nil { over("battery") }
+        if let chrome { considerRestart(chrome, bytes: chromeBytes, now: now) }
+    }
+
+    private func age(_ chrome: Chrome, _ now: Double) -> Double {
+        chrome.main.id.startDate.map { now - $0.timeIntervalSince1970 } ?? 0
+    }
+    private func issueID(_ id: ProcID) -> String { "cpu-\(id.key)" }
+    private func belongs(_ p: Proc, to chrome: Chrome?) -> Bool {
+        chrome.map { $0.main.id.pid == p.id.pid || $0.main.id.pid == p.ppid } ?? false
+    }
+
+    // MARK: On his own (on `queue`)
+
+    /// Returns true when he dealt with it, so no ordinary alert is needed.
+    private func lookAfter(_ e: CPUWatch.Episode, now: Double, chrome: Chrome?, news: Bool) -> Bool {
+        let id = e.proc.id
+        guard onHisOwn, let chrome, tabs.contains(id) else { return false }
+        let inFront = UserDefaults.standard.bool(forKey: "testFast") ? false
+            : DispatchQueue.main.sync { NSWorkspace.shared.frontmostApplication?.processIdentifier == chrome.main.id.pid }
+        func step() -> TabPolicy.Step {
+            tabPolicy.step(.init(busyFor: now - e.since, awayFor: System.secondsAway, chromeBusy: Chrome.isBusy,
+                                 chromeInFront: inFront, slowed: memo.slowed.contains(id.key) || System.isSlow(id.pid),
+                                 spared: e.ignored || memo.sparedProcs.contains(id.key), stopsToday: memo.stops.count))
+        }
+        switch step() {
+        case .nothing: return false
+        case .slow:
+            guard System.process(id.pid)?.id == id, System.setSlow(id.pid, true) else { return false }
+            memo.slowed.insert(id.key)
+            memo.save(memoFile)
+            deed("Slowed down a Chrome tab that used \(Int(e.percent))% of a core.")
+            raise(e, now: now, chrome: chrome, news: news)
+            return true
+        case .stop:
+            guard step() == .stop else { return false }     // still away, a moment later?
+            let said = Chrome.stopTab(id)
+            memo.stops.append(now)
+            deed("\(said) It had been busy for \(Int((now - e.since) / 60)) minutes while you were away. Reload it to get it back.",
+                 tell: true)
+            over(issueID(id))
+            return true
+        }
+    }
+
+    private func restoreSpeed(_ id: ProcID) {
+        memo.slowed.remove(id.key)
+        if System.process(id.pid)?.id == id { _ = System.setSlow(id.pid, false) }
+    }
+
+    private func considerRestart(_ chrome: Chrome, bytes: Double, now: Double) {
+        guard onHisOwn else { return DispatchQueue.main.async { self.obstacle = nil } }
+        let open = age(chrome, now), tooBig = memory.episodes[chrome.appPath] != nil
+        guard restartPolicy.isDue(openFor: open, tooBig: tooBig, bytes: bytes, settledBytes: memo.settledBytes),
+              now - restartTriedAt > 3600 else { return DispatchQueue.main.async { self.obstacle = nil } }
+        var facts = chrome.facts
+        (facts.tooBig, facts.bytes, facts.settledBytes) = (tooBig, bytes, memo.settledBytes)
+        let obstacle = restartPolicy.obstacle(facts)
+        DispatchQueue.main.async { self.obstacle = obstacle }
+        guard restartPolicy.mayRestart(facts) else { return }
+        restartTriedAt = now
+        restart(chrome, onHisOwn: true)
+    }
+
+    private func deed(_ text: String, tell: Bool = false) {
+        history.add(.init(date: Date(), kind: "auto", name: "Google Chrome", detail: text))
+        let deeds = lately()
+        DispatchQueue.main.async {
+            self.deeds = deeds
+            if tell { self.onDeed?(text) }
         }
     }
 
@@ -118,36 +249,47 @@ final class Engine: ObservableObject {
         return .app
     }
 
-    private func raise(_ e: CPUWatch.Episode, now: Double, chrome: Chrome?) {
+    private func raise(_ e: CPUWatch.Episode, now: Double, chrome: Chrome?, news: Bool) {
         let p = e.proc
         let isChrome = Chrome.isChrome(p)
         let who = isChrome ? Chrome.culprit(p) : culprit(appPath: p.appPath)
-        let mine = chrome.map { $0.main.id.pid == p.id.pid || $0.main.id.pid == p.ppid } ?? false
-        let a = Alert.cpu(name: p.name, pid: p.id.pid, percent: e.percent,
+        let mine = belongs(p, to: chrome)
+        let a = memo.slowed.contains(p.id.key) ? Alert.slowed(pid: p.id.pid, percent: e.percent) : Alert.cpu(name: p.name, pid: p.id.pid, percent: e.percent,
                           minutes: Int(((now - e.since) / 60).rounded()), culprit: who, canRestartChrome: mine)
-        post(Issue(id: "cpu-\(p.id.pid)-\(p.id.start)", alert: a, proc: p.id, appPath: p.appPath, name: p.name),
-             kind: "cpu", detail: "\(Int(e.percent))% of a core")
+        post(Issue(id: issueID(p.id), alert: a, proc: p.id, appPath: p.appPath, name: p.name),
+             kind: "cpu", detail: "\(Int(e.percent))% of a core", news: news)
     }
 
-    private func raise(_ e: MemoryWatch.Episode, chrome: Chrome?) {
+    private func raise(_ f: BatteryWatch.Finding, _ procs: [Proc], _ chrome: Chrome?) {
+        let appPath = procs.first { $0.name == f.app }?.appPath
+        let isChrome = appPath?.hasSuffix("/Google Chrome.app") ?? false
+        let a = Alert.battery(name: f.app, percent: f.percent, hoursLeft: f.hoursLeft,
+                              culprit: isChrome ? .chromeOther("Chrome") : culprit(appPath: appPath),
+                              canRestartChrome: chrome != nil)
+        post(Issue(id: "battery", alert: a, proc: nil, appPath: appPath, name: f.app), kind: "battery",
+             detail: String(format: "%.1f hours left", f.hoursLeft), news: true)
+    }
+
+    private func raise(_ e: MemoryWatch.Episode, chrome: Chrome?, news: Bool) {
         let isChrome = e.app.hasSuffix("/Google Chrome.app")
         let name = Proc.name(of: e.app)
         let isApp = e.app.hasSuffix(".app")
         let a = Alert.memory(name: name, bytes: e.bytes, ram: System.ram, swapIsFull: e.swapIsFull,
                              culprit: isChrome ? .chromeOther("Chrome") : culprit(appPath: isApp ? e.app : nil),
-                             canRestartChrome: chrome != nil)
+                             canRestartChrome: chrome != nil,
+                             restartHelps: !isChrome || (memo.settledBytes.map { e.bytes >= $0 * 1.25 } ?? true))
         post(Issue(id: "memory-\(e.app)", alert: a, proc: nil, appPath: isApp ? e.app : nil, name: name),
-             kind: "memory", detail: Alert.gb(e.bytes))
+             kind: "memory", detail: Alert.gb(e.bytes), news: news)
     }
 
-    private func post(_ issue: Issue, kind: String, detail: String) {
-        history.add(.init(date: Date(), kind: kind, name: issue.name, detail: detail))
+    private func post(_ issue: Issue, kind: String, detail: String, news: Bool) {
+        if news { history.add(.init(date: Date(), kind: kind, name: issue.name, detail: detail)) }
         let worst = history.worst()
         DispatchQueue.main.async {
             self.issues.removeAll { $0.id == issue.id }
             self.issues.insert(issue, at: 0)
             self.worst = worst
-            self.onIssue?(issue)
+            if news { self.onIssue?(issue) }
         }
     }
 
@@ -158,7 +300,7 @@ final class Engine: ObservableObject {
         }
     }
 
-    private func show(_ procs: [Proc], _ apps: [String: Double], _ swapUsed: Double, _ chromeOpen: Bool, _ now: Double) {
+    private func show(_ procs: [Proc], _ apps: [String: Double], _ swapUsed: Double, _ chromeOpen: Bool, _ now: Double) -> [String: Double] {
         var byApp: [String: Double] = [:]
         let span = now - previousAt
         for p in procs {
@@ -174,6 +316,7 @@ final class Engine: ObservableObject {
             self.swap = swapUsed
             self.chromeIsOpen = chromeOpen
         }
+        return byApp
     }
 
     // MARK: Acting
@@ -185,8 +328,20 @@ final class Engine: ObservableObject {
         }
         switch action {
         case .ignore:
-            queue.async { if let p = issue.proc { self.cpu.ignore(p) } }
+            queue.async {
+                if let p = issue.proc { self.spare(p) }
+                if issue.id.hasPrefix("memory-") { self.memo.ignoredApps.insert(String(issue.id.dropFirst(7))) }
+                self.memo.save(self.memoFile)
+            }
             finish(issue, action, nil)
+        case .fullSpeed:
+            queue.async {
+                guard let p = issue.proc else { return }
+                self.spare(p)
+                self.restoreSpeed(p)
+                self.memo.save(self.memoFile)
+                DispatchQueue.main.async { self.finish(issue, action, "The tab is back at full speed.") }
+            }
         case .activityMonitor:
             NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Activity Monitor.app"))
         case .stopTab:
@@ -207,16 +362,22 @@ final class Engine: ObservableObject {
 
     func restartChrome() {
         queue.async {
-            if let c = Chrome.running(System.processes()) { self.restart(c, inBackground: false) }
+            if let c = Chrome.running(System.processes()) { self.restart(c, onHisOwn: false) }
         }
     }
 
-    private func restart(_ chrome: Chrome, inBackground: Bool) {
+    private func spare(_ p: ProcID) {
+        cpu.ignore(p)
+        memo.sparedProcs.insert(p.key)
+    }
+
+    private func restart(_ chrome: Chrome, onHisOwn: Bool) {
         DispatchQueue.main.sync { working = true; message = "Restarting Chrome…" }
         let awake = ProcessInfo.processInfo.beginActivity(options: .idleSystemSleepDisabled, reason: "Restarting Chrome")
-        let said = chrome.restart(inBackground: inBackground, spareCopy: folder.appendingPathComponent("last-chrome-session"))
+        let said = chrome.restart(onHisOwn: onHisOwn, spareCopy: folder.appendingPathComponent("last-chrome-session"))
         ProcessInfo.processInfo.endActivity(awake)
-        history.add(.init(date: Date(), kind: "restart", name: "Google Chrome", detail: said))
+        if onHisOwn { deed(said, tell: true) }
+        else { history.add(.init(date: Date(), kind: "restart", name: "Google Chrome", detail: said)) }
         DispatchQueue.main.async { self.working = false; self.message = said }
     }
 

@@ -31,7 +31,21 @@ enum Butler {
         c.fill(Path(roundedRect: box(95, 137, 10, 11), cornerRadius: 2), with: .color(coat))
 
         // Long, heavy-jawed head.
-        for x in [CGFloat(57), 133] { c.fill(Path(ellipseIn: box(x, 66, 11, 24)), with: .color(shade)) }
+        // Ears: big, growing out of the head from brow to nose, with a fold inside.
+        for side in [CGFloat(-1), 1] {
+            func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: 100 + side * x, y: y) }
+            var ear = Path()
+            ear.move(to: at(33, 62))
+            ear.addCurve(to: at(47.5, 69), control1: at(37, 57), control2: at(47, 58))
+            ear.addCurve(to: at(40, 90), control1: at(48, 78), control2: at(43, 81))
+            ear.addCurve(to: at(33, 91), control1: at(38.5, 95), control2: at(35, 95))
+            ear.closeSubpath()
+            c.fill(ear, with: .color(side > 0 ? Color(red: 0.42, green: 0.45, blue: 0.435) : Color(red: 0.31, green: 0.335, blue: 0.33)))
+            var fold = Path()
+            fold.move(to: at(37, 66))
+            fold.addCurve(to: at(39, 85), control1: at(46, 63), control2: at(44, 78))
+            c.stroke(fold, with: .color(shade.opacity(0.9)), style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
+        }
         var head = Path()
         head.move(to: CGPoint(x: 65, y: 30))
         head.addLine(to: CGPoint(x: 135, y: 30))
@@ -99,7 +113,15 @@ enum MenuBarIcon {
             hair.curve(to: pt(4.2, 10.8), controlPoint1: pt(5, 13), controlPoint2: pt(4.5, 12.2))
             hair.close()
             hair.fill()
-            for x in [CGFloat(2.9), 13.5] { NSBezierPath(ovalIn: NSRect(x: x, y: 8.4, width: 1.6, height: 2.9)).fill() }
+            // Ears grow out of the head: wide at the top, narrowing to the lobe.
+            for s in [CGFloat(-1), 1] {
+                let ear = NSBezierPath()
+                ear.move(to: pt(9 + 4 * s, 11.6))
+                ear.curve(to: pt(9 + 6.7 * s, 10.9), controlPoint1: pt(9 + 4.9 * s, 12.3), controlPoint2: pt(9 + 6.6 * s, 12.4))
+                ear.curve(to: pt(9 + 4 * s, 7.9), controlPoint1: pt(9 + 6.8 * s, 9.4), controlPoint2: pt(9 + 5.4 * s, 7.5))
+                ear.close()
+                ear.fill()
+            }
             // Bow tie.
             for s in [CGFloat(-1), 1] {
                 let wing = NSBezierPath()

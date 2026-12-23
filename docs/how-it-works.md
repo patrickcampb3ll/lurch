@@ -15,15 +15,25 @@ The processor time a process has used in total is compared with three minutes ag
 
 Memory is counted the way Activity Monitor does it, including compressed and swapped parts. The more common "resident" figure misses most of a bloated Chrome. All of an app's processes are added together.
 
-An app is reported above half of the Mac's memory, twice in a row. When swap passes half the size of the memory, the biggest app is reported from a fifth. You are told again only when it has grown by another quarter.
+An app is reported above half of the Mac's memory, twice in a row. When swap passes half the size of the memory, the biggest app is reported from a fifth. You are told again only when it has grown by another quarter, or a day later. That is remembered when Lurch is closed.
+
+Ten minutes after Chrome opens, its size is noted. If it is later reported at less than a quarter above that, a restart would only bring it back to the same size, so you are advised to close tabs instead.
+
+## Battery
+
+Every look reads what the battery is supplying. Averaged over ten minutes, if a full battery would last less than 3.5 hours at that rate and one app uses at least half a core and 1.5 times as much as the next, you are told once until the Mac is plugged in.
+
+## On his own
+
+The rules are in `RestartPolicy.swift`, each with a test. Slowing sets the process to background priority, which can be undone; it is undone when the tab calms down, when Lurch quits, and at the next start if he was closed abruptly. Everything is checked again right before he acts. Growth is measured against Chrome's settled size, so many tabs that are simply big don't cause one restart after another.
 
 ## Restarting Chrome
 
 1. Chrome gets a normal quit signal. Killing it outright would lose the tabs.
-2. After 20 seconds without an answer it is forced, and may then ask to restore the tabs.
+2. After 20 seconds without an answer it is forced, and may then ask to restore the tabs. On his own Lurch waits a minute and then gives up instead.
 3. It is opened with `--restore-last-session` and with the profile named, which skips the "Who's using Chrome?" screen.
 
-Copies of Chrome that other tools start with their own data folder are never touched. If the Downloads folder can't be read, the daily restart does not run: not knowing counts as "a download may be running".
+Copies of Chrome that other tools start with their own data folder are never touched. If the Downloads folder can't be read, he does not restart Chrome on his own: not knowing counts as "a download may be running".
 
 ## Settings without a switch
 

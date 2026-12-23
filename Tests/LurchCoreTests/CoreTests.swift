@@ -88,6 +88,7 @@ final class CoreTests: XCTestCase {
         w.step(now: t, apps: apps.mapValues { $0 * gb }, swapUsed: swap * gb).map {
             switch $0 {
             case .started(let e): return "started \(e.app)\(e.swapIsFull ? " swap" : "")"
+            case .known(let e): return "known \(e.app)"
             case .grew(let e): return "grew \(e.app)"
             case .ended(let e): return "ended \(e.app)"
             }
@@ -113,16 +114,92 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(mem(w, 180, apps, swap: 1), [])
     }
 
+    func testMemoryIsNotRepeatedAfterReopening() {
+        let first = MemoryWatch(rules: .init(ram: 18 * gb))
+        _ = mem(first, 0, ["Chrome": 10])
+        XCTAssertEqual(mem(first, 60, ["Chrome": 10]), ["started Chrome"])
+        func again(_ size: Double, at t: Double) -> [String] {
+            let w = MemoryWatch(rules: .init(ram: 18 * gb), told: first.told)
+            _ = mem(w, t, ["Chrome": size])
+            return mem(w, t + 60, ["Chrome": size])
+        }
+        XCTAssertEqual(again(10.4, at: 600), ["known Chrome"])
+        XCTAssertEqual(again(14, at: 600), ["started Chrome"])      // much bigger is news
+        XCTAssertEqual(again(10.4, at: 90000), ["started Chrome"])  // and so is another day
+    }
+
     func testRestartPolicy() {
         let p = RestartPolicy()
         let ok = RestartPolicy.Facts(openFor: 90000, awayFor: 3600, busy: false, downloading: false, openProfiles: 1)
-        XCTAssertNil(p.reasonNot(ok))
-        var f = ok; f.openFor = 10; XCTAssertNotNil(p.reasonNot(f))
-        f = ok; f.awayFor = 60; XCTAssertNotNil(p.reasonNot(f))
-        f = ok; f.busy = true; XCTAssertNotNil(p.reasonNot(f))
-        f = ok; f.downloading = true; XCTAssertNotNil(p.reasonNot(f))
-        f = ok; f.downloading = nil; XCTAssertNotNil(p.reasonNot(f))   // unknown is not "no"
-        f = ok; f.openProfiles = 2; XCTAssertNotNil(p.reasonNot(f))
+        XCTAssertTrue(p.mayRestart(ok))
+        XCTAssertNil(p.obstacle(ok))
+        var f = ok; f.openFor = 10; XCTAssertFalse(p.mayRestart(f))
+        f = ok; f.awayFor = 60; XCTAssertFalse(p.mayRestart(f))
+        f = ok; f.busy = true; XCTAssertFalse(p.mayRestart(f))
+        f = ok; f.downloading = true; XCTAssertFalse(p.mayRestart(f)); XCTAssertNil(p.obstacle(f))
+        f = ok; f.downloading = nil; XCTAssertFalse(p.mayRestart(f)); XCTAssertNotNil(p.obstacle(f))   // unknown is not "no"
+        f = ok; f.openProfiles = 2; XCTAssertFalse(p.mayRestart(f)); XCTAssertNotNil(p.obstacle(f))
+    }
+
+    func testRestartsForSizeDoNotGoRoundInCircles() {
+        let p = RestartPolicy()
+        var f = RestartPolicy.Facts(openFor: 7200, awayFor: 3600, busy: false, downloading: false, openProfiles: 1)
+        f.tooBig = true; f.bytes = 10 * gb
+        XCTAssertFalse(p.mayRestart(f))                                     // settled size unknown
+        f.settledBytes = 10 * gb; XCTAssertFalse(p.mayRestart(f))           // simply many tabs
+        f.settledBytes = 5 * gb; XCTAssertTrue(p.mayRestart(f))             // really swollen
+        f.openFor = 600; XCTAssertFalse(p.mayRestart(f))
+        f.openFor = 7200; f.tooBig = false; XCTAssertFalse(p.mayRestart(f))
+    }
+
+    func testTabPolicy() {
+        let p = TabPolicy()
+        func step(busy: Double = 200, away: Double = 0, playing: Bool = false, front: Bool = false,
+                  slowed: Bool = false, spared: Bool = false, stops: Int = 0) -> TabPolicy.Step {
+            p.step(.init(busyFor: busy, awayFor: away, chromeBusy: playing, chromeInFront: front,
+                         slowed: slowed, spared: spared, stopsToday: stops))
+        }
+        XCTAssertEqual(step(), .slow)
+        XCTAssertEqual(step(front: true), .nothing)                         // may be the tab in use
+        XCTAssertEqual(step(busy: 9999, slowed: true), .nothing)            // never stopped while someone is here
+        XCTAssertEqual(step(busy: 700, away: 700, slowed: true), .stop)
+        XCTAssertEqual(step(busy: 300, away: 700, front: true), .slow)
+        XCTAssertEqual(step(busy: 700, away: 700, playing: true), .nothing)
+        XCTAssertEqual(step(busy: 700, away: 700, spared: true), .nothing)
+        XCTAssertEqual(step(busy: 700, away: 700, slowed: true, stops: 3), .nothing)
+    }
+
+    func testMemo() {
+        var m = Memo()
+        m.settle(chrome: "a", openFor: 60, bytes: 1, settle: 600); XCTAssertNil(m.settledBytes)
+        m.settle(chrome: "a", openFor: 700, bytes: 5, settle: 600); XCTAssertEqual(m.settledBytes, 5)
+        m.settle(chrome: "a", openFor: 900, bytes: 9, settle: 600); XCTAssertEqual(m.settledBytes, 5)
+        m.settle(chrome: "b", openFor: 90000, bytes: 9, settle: 600); XCTAssertNil(m.settledBytes)  // too late to know
+        m.toldProcs = ["1|x", "2|y"]; m.stops = [0, 99_000]
+        m.tidy(alive: ["2|y"], now: 100_000)
+        XCTAssertEqual(m.toldProcs, ["2|y"]); XCTAssertEqual(m.stops, [99_000])
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).json")
+        m.save(file)
+        XCTAssertEqual(Memo.load(file), m)
+        let id = ProcID(pid: 7, start: "Tue Dec 22 10:00:00 2026")
+        XCTAssertEqual(ProcID(key: id.key), id)
+    }
+
+    func testBattery() {
+        func run(_ watts: Double, _ apps: [String: Double], to end: Double = 1500, plugAt: Double = -1) -> [BatteryWatch.Finding] {
+            let w = BatteryWatch()
+            return stride(from: 0, through: end, by: 30).compactMap {
+                w.step(now: $0, reading: $0 == plugAt ? nil : .init(watts: watts, fullWattHours: 62, leftWattHours: 31), apps: apps)
+            }
+        }
+        let r = run(22, ["Chrome": 220, "Mail": 5, "WindowServer": 300])
+        XCTAssertEqual(r.count, 1)                                          // told once per discharge
+        XCTAssertEqual(r.first?.app, "Chrome")
+        XCTAssertEqual(r.first!.hoursLeft, 31.0 / 22, accuracy: 0.01)
+        XCTAssertTrue(run(15, ["Chrome": 220]).isEmpty)                     // ordinary use
+        XCTAssertTrue(run(22, ["Chrome": 60, "Mail": 55]).isEmpty)          // nobody stands out
+        XCTAssertTrue(run(22, ["Chrome": 220], to: 500).isEmpty)
+        XCTAssertEqual(run(22, ["Chrome": 220], plugAt: 720).count, 2)      // plugged in: start over
     }
 
     func testAlertButtons() {
@@ -145,6 +222,8 @@ final class CoreTests: XCTestCase {
         h.add(.init(date: now, kind: "restart", name: "Chrome", detail: "c"))
         let again = History(file: file, now: now)
         XCTAssertEqual(again.entries.map(\.name), ["Chrome", "Chrome", "Chrome"])
+        XCTAssertEqual(again.worst(now: now).first?.count, 2)
+        again.add(.init(date: now.addingTimeInterval(60), kind: "cpu", name: "Chrome", detail: "same again"))
         XCTAssertEqual(again.worst(now: now).first?.count, 2)
         XCTAssertEqual(History(file: file, now: now).entries, again.entries)
     }

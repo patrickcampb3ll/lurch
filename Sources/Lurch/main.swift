@@ -27,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         center.delegate = self
         // One category per set of buttons.
         engine.onIssue = { [weak self] in self?.notify($0) }
+        engine.onDeed = { [weak self] in self?.notify(title: "Lurch looked after Chrome", body: $0, id: UUID().uuidString, category: "") }
         engine.onOver = { center.removeDeliveredNotifications(withIdentifiers: [$0]) }
         center.setNotificationCategories(Set(Self.buttonSets.map { set in
             UNNotificationCategory(identifier: Self.category(set), actions: set.map {
@@ -40,7 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             do { try SMAppService.mainApp.register() } catch { NSLog("open at login: \(error.localizedDescription)") }
         }
         // Asks for the Downloads folder now, not while nobody is here to answer.
-        if UserDefaults.standard.bool(forKey: "dailyRestart") {
+        if UserDefaults.standard.bool(forKey: "onHisOwn") {
             DispatchQueue.global().async { NSLog("downloads folder readable: \(Chrome.downloading != nil)") }
         }
         engine.start()
@@ -49,6 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     private static let buttonSets: [[Action]] = [
         [.restartChrome, .stopTab, .ignore], [.stopTab, .ignore], [.restartChrome, .ignore],
+        [.fullSpeed, .stopTab], [.ignore],
         [.activityMonitor, .quitApp, .ignore], [.activityMonitor, .ignore],
     ]
     private static func category(_ a: [Action]) -> String { a.map(\.rawValue).sorted().joined(separator: "|") }
@@ -67,14 +69,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     func popoverDidClose(_ n: Notification) { engine.clearMessage() }
 
+    func applicationWillTerminate(_ n: Notification) { engine.stop() }
+
     private func notify(_ issue: Issue) {
+        notify(title: issue.alert.title, body: issue.alert.body, id: issue.id, category: Self.category(issue.alert.actions))
+    }
+
+    private func notify(title: String, body: String, id: String, category: String) {
         guard UserDefaults.standard.bool(forKey: "notify") else { return }
         let c = UNMutableNotificationContent()
-        c.title = issue.alert.title
-        c.body = issue.alert.body
+        c.title = title
+        c.body = body
         c.sound = .default
-        c.categoryIdentifier = Self.category(issue.alert.actions)
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: issue.id, content: c, trigger: nil)) {
+        c.categoryIdentifier = category
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: c, trigger: nil)) {
             if let e = $0 { NSLog("notification not shown: \(e.localizedDescription)") }
         }
     }

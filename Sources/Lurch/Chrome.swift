@@ -52,9 +52,12 @@ struct Chrome {
     var facts: RestartPolicy.Facts {
         .init(openFor: main.id.startDate.map { Date().timeIntervalSince($0) } ?? 0,
               awayFor: System.secondsAway,
-              busy: System.run("/usr/bin/pmset", ["-g", "assertions"]).contains("(Google Chrome"),
+              busy: Self.isBusy,
               downloading: Self.downloading, openProfiles: Self.openProfiles)
     }
+
+    /// Playing, in a call, or otherwise keeping the Mac awake.
+    static var isBusy: Bool { System.run("/usr/bin/pmset", ["-g", "assertions"]).contains("(Google Chrome") }
 
     /// nil when macOS does not let us look.
     static var downloading: Bool? {
@@ -69,16 +72,18 @@ struct Chrome {
         }
     }
 
-    /// Close Chrome and open it again with its tabs. Blocks for some seconds.
-    func restart(inBackground: Bool, spareCopy: URL) -> String {
+    /// Close Chrome and open it again with its tabs. Blocks for some seconds. On his own Lurch never
+    /// forces it: a stuck Chrome is left as it is.
+    func restart(onHisOwn: Bool, spareCopy: URL) -> String {
         let profile = Self.profileState["last_used"] as? String ?? "Default"
         let pid = main.id.pid
         guard System.process(pid)?.id == main.id else { return "Chrome had already closed." }
         kill(pid, SIGTERM)          // a normal quit. SIGKILL would lose the tabs.
         var forced = false
-        let deadline = Date().addingTimeInterval(20)
+        let deadline = Date().addingTimeInterval(onHisOwn ? 60 : 20)
         while System.process(pid)?.id == main.id {
             if Date() > deadline {
+                if onHisOwn { return "Chrome did not close when asked, so I left it alone." }
                 kill(pid, SIGKILL)
                 forced = true
                 sleep(1)
@@ -92,7 +97,7 @@ struct Chrome {
         try? fm.createDirectory(at: spareCopy.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? fm.copyItem(at: Self.dataFolder.appendingPathComponent("\(profile)/Sessions"), to: spareCopy)
         // Naming the profile skips Chrome's "who's using Chrome" screen.
-        var args = (inBackground ? ["-g"] : []) + (Self.testFolder == nil ? [] : ["-n"])
+        var args = (onHisOwn ? ["-g"] : []) + (Self.testFolder == nil ? [] : ["-n"])
         args += ["-a", appPath, "--args", "--profile-directory=\(profile)", "--restore-last-session"]
         if let t = Self.testFolder { args += ["--user-data-dir=\(t)", "--no-first-run", "--use-mock-keychain"] }
         System.run("/usr/bin/open", args)

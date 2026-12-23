@@ -10,6 +10,7 @@ A Mac menu bar app that notices when something is wearing your computer out, and
 
 - **Busy:** a process that averages half a processor core for three minutes.
 - **Bloated:** an app using more than half of the Mac's memory, or the biggest app when swap is filling up.
+- **Draining:** a battery emptying unusually fast, when one app is clearly behind it.
 
 You get a normal macOS notification with buttons, and the menu bar face turns solid until it's over.
 
@@ -18,9 +19,18 @@ You get a normal macOS notification with buttons, and the menu bar face turns so
 - **Stop This Tab:** ends one runaway Chrome tab, and possibly others from the same site. They show a crash page until you reload them.
 - **Restart Chrome:** closes Chrome and opens it again with your tabs.
 - **Quit App:** asks an app to quit, so it can still offer to save your work.
-- **Restart Chrome Daily When Away** (off by default): only when Chrome has been open for 20 hours, you have been away for 30 minutes, one Chrome profile is open, and nothing is playing or downloading.
 
-Unsaved typing in a web page is lost when its tab is stopped or Chrome restarts. Lurch ends nothing unless you press a button or turn on the daily restart.
+Unsaved typing in a web page is lost when its tab is stopped or Chrome restarts. Incognito windows don't come back after a restart.
+
+## On his own
+
+Turn on **Look After Chrome on His Own** in the gear menu (it is off at first) and he will, without asking:
+
+- **slow down** a busy tab while you are using another app. The tab keeps working, and **Full Speed** undoes it. Chrome already does this to most hidden tabs; for those he only tells you.
+- **stop** a tab that has been busy for ten minutes, when nobody has touched the Mac for ten minutes. At most three a day.
+- **restart Chrome** when nobody has touched the Mac for 15 minutes, and it has been open for 20 hours, or is over the memory limit and has grown by half since it settled in.
+
+He leaves Chrome alone while it plays something or is in a call, and does not restart it during a download or with more than one profile open. He never forces Chrome to close on his own, and never touches other apps. Everything he does is in the panel, and stops and restarts are also announced.
 
 ## Install
 
@@ -29,7 +39,7 @@ Needs macOS 13 or later, on Apple Silicon or Intel.
 1. Open the `.dmg` and drag Lurch to Applications.
 2. Open it. macOS will refuse the first time, because this build is not notarized by Apple.
 3. Go to System Settings > Privacy & Security, scroll down, and choose **Open Anyway**.
-4. Allow notifications. Turning on the daily restart also asks for your Downloads folder, to look for unfinished downloads.
+4. Allow notifications. Letting him act on his own also asks for your Downloads folder, to look for unfinished downloads.
 
 Or [build it yourself](docs/development.md), which avoids step 3.
 
@@ -41,7 +51,7 @@ Lurch sends nothing anywhere. His history stays on your Mac for 90 days and hold
 
 ## Limits
 
-- Chrome is the only browser he can restart.
+- Chrome is the only browser he looks after, by design.
 - He can't name the tab behind a busy process. Chrome's Window > Task Manager can.
 - He judges each process by itself, so many slightly busy ones can add up unnoticed.
 

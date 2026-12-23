@@ -4,7 +4,7 @@ import SwiftUI
 
 struct PanelView: View {
     @ObservedObject var engine: Engine
-    @AppStorage("dailyRestart") private var dailyRestart = false
+    @AppStorage("onHisOwn") private var onHisOwn = false
     @AppStorage("notify") private var notify = true
     @State private var atLogin = SMAppService.mainApp.status == .enabled
 
@@ -25,11 +25,27 @@ struct PanelView: View {
                         Text(m).font(.callout).foregroundStyle(Style.faint)
                     }
                 }
+                if let o = engine.obstacle { Text(o).font(.caption).foregroundStyle(Style.faint) }
+                if !engine.deeds.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Done on my own").font(.caption).foregroundStyle(Style.faint)
+                        ForEach(Array(engine.deeds.enumerated()), id: \.offset) { _, d in
+                            HStack(alignment: .firstTextBaseline) {
+                                Text(d.detail).font(.callout).fixedSize(horizontal: false, vertical: true)
+                                Spacer()
+                                Text(d.date, style: .time).font(.caption).foregroundStyle(Style.faint)
+                            }
+                        }
+                    }
+                }
                 rule
                 VStack(spacing: 8) {
                     row("cpu", "Busiest", engine.busiest.map { "\($0.name), \(Int($0.percent.rounded()))%" } ?? "Measuring…")
                     row("memorychip", "Most memory", engine.biggest.map { "\($0.name), \(Alert.gb($0.bytes))" } ?? "Measuring…")
                     row("internaldrive", "Swap", Alert.gb(engine.swap))
+                    if let p = engine.power, p.watts > 0 {
+                        row("battery.50", "Battery", String(format: "%.0f W, %.1f hours left", p.watts, p.leftWattHours / p.watts))
+                    }
                 }
                 if !engine.worst.isEmpty {
                     rule
@@ -75,7 +91,7 @@ struct PanelView: View {
             Menu {
                 Button("Restart Chrome Now") { engine.restartChrome() }
                     .disabled(engine.working || !engine.chromeIsOpen)
-                Toggle("Restart Chrome Daily When Away", isOn: $dailyRestart)
+                Toggle("Look After Chrome on His Own", isOn: $onHisOwn)
                 Divider()
                 Toggle("Notifications", isOn: $notify)
                 Toggle("Open at Login", isOn: $atLogin)
@@ -88,7 +104,7 @@ struct PanelView: View {
             .accessibilityLabel("Settings")
         }
         // Asks for the Downloads folder now, while someone is here to answer.
-        .onChange(of: dailyRestart) { on in if on { DispatchQueue.global().async { _ = Chrome.downloading } } }
+        .onChange(of: onHisOwn) { on in if on { DispatchQueue.global().async { _ = Chrome.downloading } } }
         .onChange(of: atLogin) { on in
             do { try on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister() } catch {}
             atLogin = SMAppService.mainApp.status == .enabled

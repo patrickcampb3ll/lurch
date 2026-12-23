@@ -3,6 +3,7 @@ import Foundation
 public enum Action: String {
     case ignore = "Ignore"
     case stopTab = "Stop This Tab"
+    case fullSpeed = "Full Speed"
     case restartChrome = "Restart Chrome"
     case quitApp = "Quit App"
     case activityMonitor = "Open Activity Monitor"
@@ -61,13 +62,35 @@ public struct Alert {
                      actions: actions(culprit, canRestartChrome: canRestartChrome))
     }
 
+    /// Lurch has already slowed this tab down.
+    public static func slowed(pid: Int32, percent: Double) -> Alert {
+        Alert(title: "I slowed down a busy Chrome tab",
+              body: "It was using \(Int(percent.rounded()))% of a processor core (process \(pid)). It still works, only slower.",
+              advice: "Full Speed undoes this and leaves the tab alone. Stop This Tab ends it, and possibly others "
+                  + "from the same site; unsaved typing in them is lost.",
+              actions: [.fullSpeed, .stopTab])
+    }
+
+    public static func battery(name: String, percent: Double, hoursLeft: Double, culprit: Culprit,
+                               canRestartChrome: Bool) -> Alert {
+        let left = hoursLeft < 1 ? "\(max(1, Int((hoursLeft * 60).rounded()))) minutes" : String(format: "%.1f hours", hoursLeft)
+        return Alert(title: "The battery is draining fast",
+                     body: "At this rate it lasts about \(left) more. \(name) is using the most: "
+                         + "\(Int(percent.rounded()))% of a processor core.",
+                     advice: advice(culprit), actions: actions(culprit, canRestartChrome: canRestartChrome))
+    }
+
+    /// `restartHelps` is false when Chrome is about as big as it was just after opening.
     public static func memory(name: String, bytes: Double, ram: Double, swapIsFull: Bool,
-                              culprit: Culprit, canRestartChrome: Bool) -> Alert {
+                              culprit: Culprit, canRestartChrome: Bool, restartHelps: Bool = true) -> Alert {
         let size = "\(name) is using \(gb(bytes)) of memory. This Mac has \(gb(ram))."
         let swap = swapIsFull ? " The Mac is running short and is moving memory to the disk, which slows it down." : ""
         return Alert(title: swapIsFull ? "This Mac is short of memory" : "\(name) has grown very big",
-                     body: size + swap, advice: advice(culprit),
-                     actions: actions(culprit, canRestartChrome: canRestartChrome))
+                     body: size + swap,
+                     advice: restartHelps ? advice(culprit)
+                         : "Restarting won't help: this is about its size with your tabs just opened. Close tabs you "
+                             + "don't need, or turn on Memory Saver in Chrome's Settings > Performance.",
+                     actions: restartHelps ? actions(culprit, canRestartChrome: canRestartChrome) : [.ignore])
     }
 
     public static func gb(_ bytes: Double) -> String {

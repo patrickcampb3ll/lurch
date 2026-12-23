@@ -154,7 +154,8 @@ final class Engine: ObservableObject {
             guard let self else { return }
             let was = office.logIsIntact
             office.check()
-            let changed = [chronicle.putBack(), keeper.putBackIndex()].contains(true)
+            let changed = chronicle.putBack()
+            keeper.check { [weak self] in self?.meddled() }
             chronicle.save()
             gate.check()
             if office.putBack() || gate.putBack() || changed || (was && !office.logIsIntact) { meddled() }
@@ -535,13 +536,15 @@ final class Engine: ObservableObject {
             do {
                 try self.updater.update(to: version)
                 DispatchQueue.main.async {
-                    UserDefaults.standard.set(version, forKey: "updatedTo")
-                    if Switch.text("supportDir") == nil { Updater.openAgain() }
+                    if Switch.text("supportDir") == nil { UserDefaults.standard.set(version, forKey: "updatedTo") }
+                    Updater.openAgain()
                     NSApp.terminate(nil)
                 }
             } catch {
                 let why = (error as? Updater.Trouble)?.why ?? error.localizedDescription
-                DispatchQueue.main.async { self.working = false; self.message = "Still the old version. \(why)" }
+                DispatchQueue.main.async { self.working = false; self.message = "Still the old version. \(why)"
+                    if (error as? Updater.Trouble)?.byHand == true, Switch.text("supportDir") == nil { NSWorkspace.shared.open(Updater.page) }
+                }
             }
         }
     }

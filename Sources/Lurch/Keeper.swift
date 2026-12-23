@@ -12,6 +12,7 @@ final class Keeper: ObservableObject {
     private let queue = DispatchQueue(label: "copies", qos: .utility)
     private let freezer: Freezer
     private var all: [Copies.Copy] = []                 // on `queue`
+    private var tidiedAt = Date.distantPast
     private var sessions: Set<String> = [], failed: [String: Date] = [:]
     static var isOn: Bool { UserDefaults.standard.bool(forKey: "copies") }
 
@@ -24,7 +25,13 @@ final class Keeper: ObservableObject {
     }
 
     func place(_ c: Copies.Copy) -> String { root.appendingPathComponent(c.id).path + "/" + c.name }
-    func putBackIndex() -> Bool { queue.sync { index.putBack() } }
+    /// Never waited for: this queue can be busy with a big project, or with macOS asking for a folder.
+    func check(meddled: @escaping () -> Void) {
+        queue.async { [self] in
+            if index.putBack() { DispatchQueue.main.async(execute: meddled) }
+            if Date().timeIntervalSince(tidiedAt) > 3600 { tidy() }     // also when it's turned off: a week is a week
+        }
+    }
 
     /// An agent, or something it started, is at work in a folder.
     func isAtWork(_ agent: String, in cwd: String, session: String) {
@@ -65,6 +72,7 @@ final class Keeper: ObservableObject {
     }
 
     private func tidy() {
+        tidiedAt = Date()
         let old = Copies.tooMany(all, now: Date())
         guard !old.isEmpty else { return }
         old.forEach { discard(root.appendingPathComponent($0.id)) }

@@ -63,6 +63,9 @@ ok "the project is as it was" '[ "$(cat "$P/a.txt")" = original ] && [ -f "$P/sr
 ok "what was there before is kept" 'grep -lr mine "$T"/s/copies.noindex/*/shop/new.txt >/dev/null'
 ok "the agent goes on afterwards" 'sleep 1; moving ca'
 sleep 2.5; ok "other users can't look in the copies" '[ "$(stat -f %Lp "$T/s/copies.noindex")" = 700 ]'
+order "$T/s" quit; sleep 1
+sed -i '' -E 's/"at":[0-9.]+/"at":1000/g' "$T/s/copies.json"; lurch "$repo/dist/Lurch.app" "$T/s" -copies NO
+ok "old copies go, also when it is turned off" 'until_ "! ls -d $T/s/copies.noindex/*/shop >/dev/null 2>&1"'
 order "$T/s" quit
 exit $fails
 fi
@@ -85,5 +88,6 @@ head -c 300000 dist/Lurch-0.12.dmg > "$T/half.dmg"; try "half a download" "$T/ha
 order "$T/u" quit; sleep 1
 lurch "$old" "$T/u2"; order "$T/u2" "update 0.12"; until_ '[ "$(version)" = 0.12 ]' 160
 ok "downloads the real one and changes places with it" '[ "$(version)" = 0.12 ] && codesign --verify --strict "$old" && spctl --assess --type execute "$old" 2>/dev/null'
+ok "and the new one opens by itself" 'until_ "pgrep -f \"$old/Contents/MacOS/Lurch.*-supportDir $T/u2\" >/dev/null"'
 sleep 1; ok "nothing is left beside it" '[ "$(ls -A "$T/apps")" = Lurch.app ] && ! mount | grep -q "$T"'
 exit $fails

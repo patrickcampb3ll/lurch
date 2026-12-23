@@ -4,7 +4,7 @@ import Security
 
 /// Fetches a newer Lurch, makes sure it's really him, and changes places with it.
 final class Updater {
-    struct Trouble: Error { var why: String }
+    struct Trouble: Error { var why: String; var byHand = false }      // byHand: the download page is opened instead
     static let page = URL(string: "https://github.com/patrickcampb3ll/lurch/releases/latest")!
     /// Signed by the maker of Lurch with a Developer ID, and checked by Apple.
     private static let own = "identifier \"app.lurch.mac\" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists "
@@ -17,8 +17,8 @@ final class Updater {
     func update(to version: String, app: URL = Bundle.main.bundleURL) throws {
         let fm = FileManager.default, parent = app.deletingLastPathComponent()
         guard let new = Version(version), let mine = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String).flatMap(Version.init), mine < new else { throw Trouble(why: "That isn't a newer version.") }
-        guard !app.path.contains("/AppTranslocation/") else { throw Trouble(why: "Move Lurch to your Applications folder first.") }
-        guard fm.isWritableFile(atPath: parent.path), fm.isWritableFile(atPath: app.path) else { throw Trouble(why: "I may not change the folder I'm in.") }
+        guard !app.path.contains("/AppTranslocation/") else { throw Trouble(why: "I can't change the place I run from. Drag the new one to Applications.", byHand: true) }
+        guard fm.isWritableFile(atPath: parent.path), fm.isWritableFile(atPath: app.path) else { throw Trouble(why: "I may not change the folder I'm in. Drag the new one over this one.", byHand: true) }
 
         let work = folder.appendingPathComponent("update-\(UUID().uuidString)"), disk = work.appendingPathComponent("disk")
         try fm.createDirectory(at: disk, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
@@ -33,7 +33,7 @@ final class Updater {
         defer { if fm.fileExists(atPath: staged.path) { discard(staged) } }
         guard copied else { throw Trouble(why: "It couldn't be copied.") }
         try Self.check(staged, is: new)
-        guard renamex_np(staged.path, app.path, UInt32(RENAME_SWAP)) == 0 else { throw Trouble(why: "macOS didn't let me: \(String(cString: strerror(errno))).") }
+        guard renamex_np(staged.path, app.path, UInt32(RENAME_SWAP)) == 0 else { throw Trouble(why: "macOS didn't let me: \(String(cString: strerror(errno))). Drag the new one over this one.", byHand: true) }
     }
 
     /// The copy itself is checked, not the disk it came from.
@@ -79,7 +79,10 @@ final class Updater {
     static func openAgain() {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/sh")
-        p.arguments = ["-c", "while kill -0 \"$0\" 2>/dev/null; do sleep 0.2; done; exec /usr/bin/open \"$1\"", "\(getpid())", Bundle.main.bundlePath]
+        // macOS can refuse for a moment after the old one ended. A test's switches are handed on, so that it stays a test.
+        let own = Switch.text("supportDir") == nil ? [] : ["--args"] + CommandLine.arguments.dropFirst()
+        p.arguments = ["-c", "old=$1; app=$2; shift 2; while kill -0 $old 2>/dev/null; do sleep 0.2; done; for i in 1 2 3 4 5; do /usr/bin/open -n \"$app\" \"$@\" && exit; sleep 1; done",
+                       "lurch", "\(getpid())", Bundle.main.bundlePath] + own
         try? p.run()
     }
 

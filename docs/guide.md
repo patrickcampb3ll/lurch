@@ -154,6 +154,7 @@ Once a day he compares your Chrome and macOS with the newest versions, and with 
 - **Busy:** a process that averages half a processor core for three minutes.
 - **Bloated:** an app using more than half of the Mac's memory, or the biggest app when swap is filling up.
 - **Draining:** a battery emptying unusually fast, when one app is clearly behind it.
+- **On too long:** more than seven days since the last restart, counting sleep. He recommends one and never restarts the Mac himself. **Ignore** reminds you again in three days.
 
 You get a normal macOS notification with buttons, and the menu bar face turns solid until it's over.
 

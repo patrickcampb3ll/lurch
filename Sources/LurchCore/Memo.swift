@@ -14,6 +14,8 @@ public struct Memo: Codable, Equatable {
     public var stops: [TimeInterval] = []           // tabs stopped on his own
     public var chrome: String?                      // the Chrome that settledBytes belongs to
     public var settledBytes: Double?
+    public var restartTold: Bool?                   // since the Mac was started
+    public var restartQuietUntil: TimeInterval?     // after Ignore
     public init() {}
 
     public static func load(_ file: URL) -> Memo {

@@ -40,6 +40,13 @@ enum System {
         return ok == 0 ? Double(info.ri_phys_footprint) : 0
     }
 
+    /// Since the Mac was started, sleep included. A test on a Mac that needs a restart says so itself.
+    static var uptime: TimeInterval {
+        if Switch.text("supportDir") != nil { return (Switch.text("uptimeDays").flatMap(Double.init) ?? 0) * 86400 }
+        var t = timeval(), size = MemoryLayout<timeval>.size
+        return sysctlbyname("kern.boottime", &t, &size, nil, 0) == 0 && t.tv_sec > 0 ? Date().timeIntervalSince1970 - Double(t.tv_sec) : 0
+    }
+
     static var swapUsed: Double {
         var s = xsw_usage()
         var size = MemoryLayout<xsw_usage>.size

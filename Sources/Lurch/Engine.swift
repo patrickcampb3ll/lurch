@@ -18,6 +18,7 @@ final class Engine: ObservableObject {
     @Published private(set) var busiest: (name: String, percent: Double)?
     @Published private(set) var biggest: (name: String, bytes: Double)?
     @Published private(set) var swap = 0.0
+    @Published private(set) var uptime = 0.0
     @Published private(set) var worst: [(name: String, count: Int)] = []
     @Published private(set) var message: String?
     @Published private(set) var working = false
@@ -61,6 +62,7 @@ final class Engine: ObservableObject {
     private let memoFile: URL
     private var tabPolicy = TabPolicy()
     private var restartPolicy = RestartPolicy()
+    private var advisesRestart = false      // on `queue`
     private var tabs: Set<ProcID> = []      // busy processes known to be Chrome tabs
 
     /// A run with its own folder is a test: without a throwaway Chrome it may only look.
@@ -301,6 +303,16 @@ final class Engine: ObservableObject {
         }
         memo.told = memory.told
 
+        let up = System.uptime
+        DispatchQueue.main.async { self.uptime = up }
+        switch Uptime.step(up, now: now, isShown: advisesRestart, &memo) {
+        case .nothing: break
+        case .over: advisesRestart = false; over("uptime")
+        case .tell(let news):
+            advisesRestart = true
+            post(Issue(id: "uptime", alert: .uptime(up), proc: nil, appPath: nil, name: "This Mac"), kind: "uptime", detail: "On for \(Uptime.text(up))", news: news)
+        }
+
         let byApp = show(procs, apps, swapUsed, chrome != nil, now)
         let reading = System.battery
         DispatchQueue.main.async { self.power = reading }
@@ -460,6 +472,7 @@ final class Engine: ObservableObject {
             if let f = issue.finding { allow(f) }
             queue.async {
                 if let p = issue.proc { self.spare(p) }
+                if issue.id == "uptime" { self.advisesRestart = false; self.memo.restartQuietUntil = Date().timeIntervalSince1970 + Uptime.pause }
                 if issue.id.hasPrefix("memory-") { self.memo.ignoredApps.insert(String(issue.id.dropFirst(7))) }
                 self.memo.save(self.memoFile)
             }

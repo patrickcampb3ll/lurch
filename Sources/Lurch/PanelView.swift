@@ -83,6 +83,7 @@ struct PanelView: View {
                     row("cpu", "Busiest", engine.busiest.map { "\($0.name), \(Int($0.percent.rounded()))%" } ?? "Measuring…")
                     row("memorychip", "Most memory", engine.biggest.map { "\($0.name), \(Alert.gb($0.bytes))" } ?? "Measuring…")
                     row("internaldrive", "Swap", Alert.gb(engine.swap))
+                    if engine.uptime > 0 { row("clock", "Since a restart", Uptime.text(engine.uptime)) }
                     if let p = engine.power, p.watts > 0 {
                         row("battery.50", "Battery", String(format: "%.0f W, %.1f hours left", p.watts, p.leftWattHours / p.watts))
                     }

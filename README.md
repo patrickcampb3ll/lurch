@@ -15,7 +15,7 @@ Lurch sits in your menu bar and watches the programs, AI agents and network on y
 - **Programs.** Fakes of macOS programs, unsigned programs from odd places, fake password windows, and new startup items.
 - **The network.** Someone posing as your router or reading your secure connections.
 - **Missing updates and risky Chrome extensions.**
-- **What wears the Mac out.** Runaway tabs, bloated apps and a battery draining too fast.
+- **What wears the Mac out.** Runaway tabs, bloated apps, a battery draining too fast, and more than a week without a restart.
 
 **Freeze All Agents** makes every agent stand still until you let it go. **Undo What an Agent Did** puts a project back as it was before the agent worked in it, once you've turned that on.
 

@@ -164,6 +164,19 @@ final class CoreTests: XCTestCase {
         XCTAssertFalse(may(stops: 3))
     }
 
+    func testUptime() {
+        var m = Memo(); let day = 86400.0, t = 1_800_000_000.0
+        func step(_ up: Double, _ shown: Bool = false) -> Uptime.Step { Uptime.step(up * day, now: t + up * day, isShown: shown, &m) }
+        XCTAssertEqual(step(6.9), .nothing); XCTAssertEqual(step(7), .nothing); XCTAssertEqual(step(7.1), .tell(news: true))
+        XCTAssertEqual(step(7.2, true), .nothing)
+        XCTAssertEqual(step(7.3), .tell(news: false))       // Lurch was closed and opened: shown, not announced again
+        m.restartQuietUntil = t + 8 * day + Uptime.pause    // Ignore
+        XCTAssertEqual(step(10), .nothing); XCTAssertEqual(step(11.1), .tell(news: true)); XCTAssertEqual(step(11.2), .tell(news: false))
+        XCTAssertEqual(step(0.1, true), .over); XCTAssertEqual(m, Memo()); XCTAssertEqual(step(7.1), .tell(news: true))
+        XCTAssertEqual([3600, 7200, day, 20.7 * day].map(Uptime.text), ["1 hour", "2 hours", "1 day", "20 days"])
+        XCTAssertNotNil(try? JSONDecoder().decode(Memo.self, from: Data(#"{"told":{},"ignoredApps":["a"],"toldProcs":[],"sparedProcs":[],"stops":[]}"#.utf8)), "what 0.16 remembered must still be read")
+    }
+
     func testMemo() {
         var m = Memo()
         m.settle(chrome: "a", openFor: 60, bytes: 1, settle: 600); XCTAssertNil(m.settledBytes)

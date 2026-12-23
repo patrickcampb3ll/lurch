@@ -1,5 +1,9 @@
 # Changes
 
+## 0.17
+
+- Recommends a restart when the Mac has been on for more than seven days. The panel shows how long it has been.
+
 ## 0.16
 
 - **Set Out Bait**, in the gear menu: two fake keys where thieves look. When anything reads one, he tells you, and says which AI agent or program it was if he can. Off until you turn it on.

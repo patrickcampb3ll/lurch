@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lurch: see what your AI agents do on your Mac</title>
+<title>Lurch: security for a Mac with AI on it</title>
 <meta name="description" content="Lurch shows what Claude Code, Codex and Cursor run on your Mac, which secrets they go near and where they connect. Open source.">
-<meta property="og:title" content="Lurch: see what your AI agents do on your Mac">
+<meta property="og:title" content="Lurch: security for a Mac with AI on it">
 <meta property="og:description" content="See what they ran and where they connected, and hold Claude Code back before it sends out your keys. Open source.">
 <meta property="og:image" content="https://lurch-mac.web.app/timeline.png">
 <meta property="og:url" content="https://lurch-mac.web.app/">
@@ -54,85 +54,75 @@ footer { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 24px;
 <div class="top">
   <div>
     <div class="name"><img src="icon.png" alt="">Lurch<nav><a href="#price">Price</a><a href="https://github.com/patrickcampb3ll/lurch">Source</a></nav></div>
-    <h1>Your AI has hands. He watches them.</h1>
-    <p>Claude Code, Codex and Cursor run programs on your Mac while you look away. Lurch stands in the menu bar and sees what they ran, which of your secrets they went near, and where they connected. If Claude Code wants to send out your keys, he can hold it back until you answer.</p>
+    <h1>Security for a Mac with AI on it.</h1>
+    <p>Lurch lives in your menu bar. He shows what Claude Code, Codex and Cursor do on your Mac, holds Claude Code back when it wants to send out your keys, and warns about scams before they cost you an account.</p>
     <div class="buy">
       <div><a class="get pay" href="https://paypal.me/patrickcampb3ll/19USD" target="_blank" rel="noopener">Sice it</a><span>Pay $19</span></div>
-      <div><a class="get quiet" href="https://github.com/patrickcampb3ll/lurch/releases/latest/download/Lurch.dmg">I’m a brokey, moe</a><span>$0, no hard feelings</span></div>
+      <div><a class="get quiet" href="https://github.com/patrickcampb3ll/lurch/releases/latest/download/Lurch.dmg">I’m a brokey, moe</a><span>Free</span></div>
     </div>
-    <p class="paid" hidden>PayPal is open in the other tab. All paid up? <a href="https://github.com/patrickcampb3ll/lurch/releases/latest/download/Lurch.dmg">Let him in</a>.</p>
-    <p class="small">A social experiment: the same app either way. This is a beta, for macOS 13 or later, Apple silicon and Intel. Notarized by Apple.</p>
+    <p class="paid" hidden>PayPal is open in the other tab. When you’ve paid, <a href="https://github.com/patrickcampb3ll/lurch/releases/latest/download/Lurch.dmg">download Lurch</a>.</p>
+    <p class="small">Beta. For macOS 13 or later, Apple silicon and Intel. Notarized by Apple.</p>
   </div>
   <img class="panel" src="alert.png" width="330" alt="Lurch's panel: Claude Code wants to send out your SSH keys, and a web page probably told it to. The buttons are Allow Once and Refuse.">
 </div>
 <section>
-  <h2>A hand on the shoulder</h2>
-  <p>Switch on <b>Ask Me First</b>, and Claude Code must ask him before it acts. Ordinary work goes on. But when it wants to open your keys, send them away, or run code straight from the internet, it waits for your word. Say nothing, and the answer is no.</p>
-  <p>He also names who whispered to it: the page or file that most likely gave it the idea. And let him <b>Act on His Own</b>, and he won’t trouble you with the plain cases. A false password window or a fake piece of macOS is gone before you look up, and he tells you after.</p>
+  <h2>Your AI asks before it does something risky</h2>
+  <p>Turn on <b>Ask Me First</b>. Claude Code keeps working as usual, but opening your keys, sending them anywhere, or running code straight from the internet waits for your answer. No answer means no.</p>
+  <p>Lurch also shows which web page or file probably gave the agent the idea.</p>
 </section>
 <section>
-  <h2>He walks in their shadow</h2>
-  <p>Claude Code, Codex, Cursor and Gemini don’t only talk. They run programs, on your Mac, with your permissions, and one poisoned web page can whisper new orders to them.</p>
-  <p>Each program they start, Lurch sees at once, even the ones that live and die within a few milliseconds. If one reaches for your SSH keys, your cloud keys or the passwords in Chrome, he tells you which agent it was. If someone slips it a new tool in the night, he tells you that too.</p>
-  <p>And he remembers. Ask him what they did while you were gone, and he turns back the pages: each program, each secret they went near, each site their commands named. If one touches a secret and then slips off to a place it has never been, he rings for you at once. The commands themselves he burns, for they can hold your passwords.</p>
+  <h2>Protection from everyday scams</h2>
+  <p>Most stolen accounts aren’t hacked. Someone is tricked. Lurch warns about:</p>
+  <dl>
+    <div><dt>Fake sign-in pages</dt><dd>A page that looks like Facebook, Apple or your bank, at the wrong address.</dd></div>
+    <div><dt>Fake virus warnings</dt><dd>A web page that says your Mac is infected and gives a number to call.</dd></div>
+    <div><dt>“Copy and paste this”</dt><dd>Commands and scripts that would hand over your Mac or your account.</dd></div>
+    <div><dt>Remote control apps</dt><dd>AnyDesk, TeamViewer and others that phone scammers ask you to install.</dd></div>
+    <div><dt>A hijacked Chrome</dt><dd>A new search engine, start page, search bar or notification you didn’t choose.</dd></div>
+    <div><dt>Stolen sign-ins</dt><dd>A program going for the files that keep you signed in.</dd></div>
+  </dl>
+</section>
+<section>
+  <h2>See what your agents did</h2>
+  <p>The timeline lists each program your agents ran, which secrets they went near, and which sites they contacted. It stays on your Mac for a week. Full commands are never saved, because they can contain passwords.</p>
   <img class="wide" src="timeline.png" width="620" loading="lazy" alt="A timeline in which Codex clones a repository, runs something unsaved, goes near the SSH keys and then contacts another site">
 </section>
-<section>
-  <h2>For the one who clicks everything</h2>
-  <p>Most stolen accounts aren’t hacked. Someone is tricked. Put him on your mother’s Mac, and he watches for the usual tricks:</p>
-  <dl>
-    <div><dt>The false Facebook</dt><dd>A sign-in page with the right face and the wrong address. He says so before the password is typed, if she’s not too quick.</dd></div>
-    <div><dt>“Your Mac has 5 viruses”</dt><dd>It’s only a web page with a phone number. He tells her not to call.</dd></div>
-    <div><dt>“Copy this and paste it here”</dt><dd>A command or script that hands over the Mac, or the account she’s signed in to.</dd></div>
-    <div><dt>The nice man on the phone</dt><dd>He wants AnyDesk or TeamViewer. Lurch tells her what it does, and to hang up.</dd></div>
-    <div><dt>The search bar nobody asked for</dt><dd>Something swapped Chrome’s search engine, start page or new tabs, or may now send “virus” messages.</dd></div>
-    <div><dt>The thief of cookies</dt><dd>A program going for the files that keep her signed in, no password needed.</dd></div>
-  </dl>
-</section>
 <section id="price">
-  <h2>His wages</h2>
+  <h2>Price</h2>
   <div class="prices">
-    <div><h3>Brokey</h3><div class="cost">$0</div><p>All of Lurch. He won’t say a word about it.</p><a class="get quiet" href="https://github.com/patrickcampb3ll/lurch/releases/latest/download/Lurch.dmg">I’m a brokey, moe</a></div>
-    <div class="best"><h3>Siced</h3><div class="cost">$19 once</div><p>The very same Lurch, and he respects you more.</p><a class="get pay" href="https://paypal.me/patrickcampb3ll/19USD" target="_blank" rel="noopener">Sice it</a><p class="paid" hidden>PayPal is open in the other tab. All paid up? <a href="https://github.com/patrickcampb3ll/lurch/releases/latest/download/Lurch.dmg">Let him in</a>.</p></div>
-    <div><h3>For teams, planned</h3><div class="cost">$8 a month</div><p>For each Mac. One page with the alerts from all of them. It isn’t built yet. Three companies will shape it.</p><a class="get quiet" href="https://github.com/patrickcampb3ll/lurch/issues/new?title=Lurch%20for%20Teams%3A%20I%27m%20interested&amp;body=How%20many%20Macs%3A%0AWhich%20AI%20agents%3A%0AWhat%20you%20need%20to%20see%3A%0A%0A%28This%20is%20public.%20Leave%20out%20anything%20private.%29" target="_blank" rel="noopener">Ask for a place</a><p class="small">Opens a public post on GitHub.</p></div>
+    <div><h3>Free</h3><div class="cost">$0</div><p>The full app.</p><a class="get quiet" href="https://github.com/patrickcampb3ll/lurch/releases/latest/download/Lurch.dmg">I’m a brokey, moe</a></div>
+    <div class="best"><h3>Supporter</h3><div class="cost">$19 once</div><p>The same app, and you pay for its development.</p><a class="get pay" href="https://paypal.me/patrickcampb3ll/19USD" target="_blank" rel="noopener">Sice it</a><p class="paid" hidden>PayPal is open in the other tab. When you’ve paid, <a href="https://github.com/patrickcampb3ll/lurch/releases/latest/download/Lurch.dmg">download Lurch</a>.</p></div>
+    <div><h3>Teams, planned</h3><div class="cost">$8 a month</div><p>Per Mac. Alerts from all your Macs in one place. Not built yet.</p><a class="get quiet" href="https://github.com/patrickcampb3ll/lurch/issues/new?title=Lurch%20for%20Teams%3A%20I%27m%20interested&amp;body=How%20many%20Macs%3A%0AWhich%20AI%20agents%3A%0AWhat%20you%20need%20to%20see%3A%0A%0A%28This%20is%20public.%20Leave%20out%20anything%20private.%29" target="_blank" rel="noopener">I’m interested</a><p class="small">Opens a public post on GitHub.</p></div>
   </div>
-  <p class="small" style="margin-top:20px">You pay on PayPal’s own page. This site never sees your card.</p>
+  <p class="small" style="margin-top:20px">You pay on PayPal’s page. This site never sees your card.</p>
 </section>
 <section>
-  <h2>Put one of them in charge</h2>
-  <p>Appoint a single agent as his keeper. It must carry its maker’s signature, and he checks it at the door every time. It can read what he has seen, ask him to let something pass, or have it put down.</p>
-  <p>It serves under rules it can’t rewrite. Grave decisions come to you. It may never judge its own deeds, and each thing it does is entered in a ledger that shows when a page has been touched.</p>
-</section>
-<section>
-  <h2>What else stirs in the dark</h2>
-  <p>Agents aren’t the only ones. Hundreds of programs run behind your screen, and any of them could be wearing a borrowed face.</p>
+  <h2>Also watches for</h2>
   <dl>
-    <div><dt>The impostor</dt><dd>It has the name of a part of macOS, but Apple never made it.</dd></div>
-    <div><dt>The thing in the temporary folder</dt><dd>A program nobody has signed, running where nothing should live.</dd></div>
-    <div><dt>The page that climbs out</dt><dd>Chrome, Mail or a document starts a script. They have no business doing that.</dd></div>
-    <div><dt>The false door</dt><dd>A password window that macOS didn’t open, or a hand reaching into your keychain.</dd></div>
-    <div><dt>The stranger on the line</dt><dd>Another device poses as your router, or someone opens your secure connections on the way.</dd></div>
-    <div><dt>The one that comes back</dt><dd>Something new that starts by itself each time you log in.</dd></div>
-    <div><dt>The extension that turned</dt><dd>A Chrome extension that gained new powers, or one that can read every page you visit.</dd></div>
-    <div><dt>The unlocked window</dt><dd>macOS or Chrome has fallen behind, while attackers use the flaws that the update closes.</dd></div>
+    <div><dt>Fake system programs</dt><dd>Something named like a part of macOS that Apple didn’t make.</dd></div>
+    <div><dt>Unsigned programs</dt><dd>Running from a temporary or download folder.</dd></div>
+    <div><dt>Fake password windows</dt><dd>And programs that copy your keychain.</dd></div>
+    <div><dt>New startup items</dt><dd>Anything new that starts by itself when you log in.</dd></div>
+    <div><dt>Network tampering</dt><dd>Someone posing as your router or reading your secure connections.</dd></div>
+    <div><dt>Missing updates</dt><dd>When macOS or Chrome is behind on security fixes.</dd></div>
   </dl>
 </section>
 <section>
-  <h2>What gets past him</h2>
-  <p>Lurch adds to the protection built into macOS and doesn’t replace it, so leave that on. Only Claude Code has been tried with Ask Me First so far, and a command that is disguised well enough gets past it. Everything else he sees just after it starts, and can’t block beforehand. Unless one of your agents started it, one that lives for less than a second can slip by, and so can malware that behaves like an ordinary signed app. He doesn’t scan files or look inside web pages. He knows a fake page by its address, in Chrome only, a few seconds after it opens, and one with a clever address can fool him.</p>
+  <h2>What it can’t do</h2>
+  <p>Lurch adds to the protection built into macOS and doesn’t replace it. Ask Me First has only been tried with Claude Code so far, and a well-disguised command can get past it. Other programs are seen just after they start, not before. Fake pages are recognized by their address, in Chrome only, a few seconds after they open. It doesn’t scan files or read inside web pages.</p>
 </section>
 <section>
-  <h2>He keeps your secrets</h2>
-  <p>Lurch sends nothing about you or your Mac. There is no account and no tracking. Once a day, and when you join a network, he downloads public lists from Google, Apple, GitHub and CISA, the US cybersecurity agency. You can turn that off.</p>
-  <p>You don’t have to take his word for it. <a href="https://github.com/patrickcampb3ll/lurch">Every line of him is open</a>.</p>
+  <h2>Privacy</h2>
+  <p>Lurch sends nothing about you or your Mac. There is no account and no tracking. Once a day, and when you join a network, it downloads public security lists from Google, Apple, GitHub and CISA. You can turn that off.</p>
+  <p><a href="https://github.com/patrickcampb3ll/lurch">The source code is open</a>, so anyone can check.</p>
 </section>
 <section>
-  <h2>Let him in</h2>
+  <h2>Get Lurch</h2>
   <div class="buy">
       <div><a class="get pay" href="https://paypal.me/patrickcampb3ll/19USD" target="_blank" rel="noopener">Sice it</a><span>Pay $19</span></div>
-      <div><a class="get quiet" href="https://github.com/patrickcampb3ll/lurch/releases/latest/download/Lurch.dmg">I’m a brokey, moe</a><span>$0, no hard feelings</span></div>
+      <div><a class="get quiet" href="https://github.com/patrickcampb3ll/lurch/releases/latest/download/Lurch.dmg">I’m a brokey, moe</a><span>Free</span></div>
     </div>
-    <p class="paid" hidden>PayPal is open in the other tab. All paid up? <a href="https://github.com/patrickcampb3ll/lurch/releases/latest/download/Lurch.dmg">Let him in</a>.</p>
+    <p class="paid" hidden>PayPal is open in the other tab. When you’ve paid, <a href="https://github.com/patrickcampb3ll/lurch/releases/latest/download/Lurch.dmg">download Lurch</a>.</p>
 </section>
 <footer>Lurch 0.12 · <a href="https://github.com/patrickcampb3ll/lurch/issues">Report a problem</a></footer>
 </main>

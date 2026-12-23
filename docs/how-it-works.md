@@ -96,3 +96,11 @@ Copies of Chrome that other tools start with their own data folder are never tou
 - `appShare`: part of the memory one app may use, 0 to 1 (0.5)
 
 Quit and reopen Lurch afterwards.
+
+## Freezing, undoing and updating
+
+`Freezer.swift` sends SIGSTOP to every agent and everything below it, and looks again until nobody new turns up. The shells an agent was typed into are stopped first and released last: a shell that notices its program was stopped takes the terminal back, and the agent would then hang. Who is frozen is written down before anyone is stopped.
+
+`Copies.swift` and `Keeper.swift` copy a project with `clonefile`, which shares the space with the original on an APFS disk. Going back compares the copy with the project, moves what is new or in the way aside, and puts each changed file in place with one rename. Then it compares again and says what is still different.
+
+`Updater.swift` copies the new app beside the old one, checks that copy (Developer ID, the maker's team, notarized, all architectures, and the version in its signed Info.plist), and swaps the two with `renamex_np`. `scripts/check-hands.sh` tries it with a changed app, one signed by someone else, an old one under a new name, and half a download.

@@ -56,6 +56,27 @@ Choose **What Your Agents Did** in the gear menu for a timeline of every program
 
 Commands are never written down, because they can hold passwords. He keeps the program's name, a word such as `commit` or the name of a script, and the site's name without the rest of the address. Sites are read from commands such as `curl`, `git` and `ssh`. For everything else he notes the addresses a program was connected to. A connection that lasts a few milliseconds can be missed, and so can a theft through a place the agent already uses, such as GitHub.
 
+### Freeze all agents
+
+**Freeze All Agents** in the gear menu stops every agent and everything it started, right where they are. Nothing is lost, and **Let Go** in the panel lets them go on. The terminal window an agent runs in stands still too.
+
+- A long freeze can break off what they were doing over the internet.
+- What an agent handed over to something else, such as a job on another computer, goes on.
+- An agent you open afterwards isn't frozen.
+- Quitting Lurch lets them go. If he crashes they stay frozen, and he remembers them when you open him again.
+
+### Undo what an agent did
+
+Choose **Undo What an Agent Did** in the gear menu and turn it on. From then on Lurch copies a project when an agent starts working in it, and every four hours while it goes on. macOS may ask whether Lurch may open your Documents or Desktop folder.
+
+**Go Back** first says how much has changed since the copy. Then he freezes the agents, copies the project as it is now, and puts the old one back. That also undoes what you changed there yourself in the meantime. Files that weren't in the copy go to the Trash.
+
+- A project is a folder in your home folder with a Git project in it. Other folders aren't copied.
+- The copy is made a moment after the agent starts, so something it changes in its first second may already be in it.
+- Only files come back. What an agent sent, published or changed in a database stays that way.
+- He keeps five copies of each project for a week, then moves them to the Trash. They share their space with the originals, so they take little room at first. Nothing is copied with less than 10 GB free, or from a project with more than 200,000 files.
+- The copies hold everything in the project, also keys and passwords in it. Other users of the Mac can't open them, and they are left out of Time Machine. Programs running as you can.
+
 ## An agent in charge
 
 You can put one AI agent in charge of Lurch: gear menu > **Admin Agent**. It must be signed by its maker; Claude Code is, for example. It works with him through the command line:
@@ -107,6 +128,8 @@ He tells you when a new extension can read every page, when one gains powers aft
 
 Once a day he compares your Chrome and macOS with the newest versions, and with the public list of flaws that attackers are using. Nobody can warn about a flaw that is still unknown, but being up to date the day a fix comes out closes most of the gap. He also tells you when Gatekeeper, System Integrity Protection or automatic security updates are off.
 
+**Update** beside "There is a newer Lurch" downloads the new version from GitHub, checks that it was signed by Lurch's maker and checked by Apple, and that it really is newer. Then the two change places, the old one goes to the Trash, and the new one opens. If anything is wrong, the old one stays.
+
 ## What wears the Mac out
 
 - **Busy:** a process that averages half a processor core for three minutes.
@@ -146,6 +169,8 @@ With **Ask Me First**, he is told what the agent wants to do, decides on this Ma
 For **Watch for Scams** he reads the addresses and titles of pages Chrome has just opened, and what you copy in a browser, compares them on this Mac and forgets them. Text that a password manager marks as secret is never read. Sites that may send notifications, and pages you allow, are kept only as fingerprints; your search engine and start page are kept by name.
 
 He also reads the settings files of those agents, to see their tools. He keeps the name of each tool and of the program it runs, and a fingerprint to notice changes, never the keys that may be in there.
+
+With **Undo What an Agent Did** he keeps copies of your projects on this Mac, as described [above](#undo-what-an-agent-did). It is off until you turn it on.
 
 ## Limits
 

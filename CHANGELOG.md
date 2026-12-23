@@ -1,5 +1,11 @@
 # Changes
 
+## 0.13
+
+- **Freeze All Agents**, in the gear menu: every AI agent and all it started stand still at once, without losing their work. **Let Go** in the panel lets them go on.
+- **Undo What an Agent Did**: Lurch copies a project when an agent starts working in it, and can put it back as it was. How it was before is kept too, so you can undo the undo. Off until you turn it on in its window.
+- **Update**: from this version on, Lurch can update himself with one click. He only accepts a newer version that was signed by his maker and checked by Apple.
+
 ## 0.12
 
 - **Watch for Scams**, for whoever you look after. On at first, and in the gear menu to turn off.

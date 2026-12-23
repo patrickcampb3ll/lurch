@@ -40,7 +40,7 @@ main > section:not(.scene) { width: min(960px, 100% - 48px); margin: 22svh auto;
 section h2 { text-align: center; margin-bottom: 48px; }
 dl { margin: 0; } dl div { display: grid; grid-template-columns: 1fr 1.5fr; gap: 32px; padding: 17px 0; border-top: 1px solid var(--line); } dl div:last-child { border-bottom: 1px solid var(--line); }
 dt { font-weight: 700; } dd { margin: 0; color: var(--dim); }
-figure { margin: 0; } figure img { display: block; width: 100%; height: auto; } figcaption { margin: 22px auto 0; max-width: 36em; text-align: center; color: var(--dim); }
+.also { text-align: center; margin: -24px auto 40px; color: var(--dim); text-wrap: balance; } figure { margin: 0; } figure img { display: block; width: 100%; height: auto; } figcaption { margin: 22px auto 0; max-width: 36em; text-align: center; color: var(--dim); }
 .price div { display: grid; grid-template-columns: 4.2em 1fr auto; align-items: center; gap: 28px; padding: 26px 0; border-top: 1px solid var(--line); } .price > div:last-child { border-bottom: 1px solid var(--line); }
 .price b { font-size: 40px; letter-spacing: -.04em; } .price .pays { grid-template-columns: 4.2em 1fr 132px auto; } .price img { width: 132px; height: 132px; display: block; } .price span { color: var(--dim); }
 .price .get { min-width: 200px; text-align: center; }
@@ -82,6 +82,7 @@ footer { padding: 0 24px 48px; text-align: center; color: var(--dim); font-size:
 </section>
 <section>
   <h2>What your agents did while you were away</h2>
+  <p class="also">Freeze them all with one click. Or put a project back the way it was before they touched it.</p>
   <figure><img src="timeline.png" width="1240" height="920" loading="lazy" alt="A timeline in which Codex clones a repository, runs something unsaved, goes near the SSH keys and then contacts another site"></figure>
 </section>
 <section class="price" id="price">
@@ -95,7 +96,7 @@ footer { padding: 0 24px 48px; text-align: center; color: var(--dim); font-size:
   <div><h3>What he sends</h3><p>Nothing about you. No account, no tracking. Once a day, and when you join a network, he downloads public security lists from Google, Apple, GitHub and CISA, and you can turn that off. <a href="https://github.com/patrickcampb3ll/lurch">Read the source</a> if you’d rather check.</p></div>
 </section>
 </main>
-<footer>Lurch 0.12, beta. For macOS 13 or later, notarized by Apple. <a href="https://github.com/patrickcampb3ll/lurch">Source</a> <a href="https://github.com/patrickcampb3ll/lurch/issues">Report a problem</a></footer>
+<footer>Lurch 0.13, beta. For macOS 13 or later, notarized by Apple. <a href="https://github.com/patrickcampb3ll/lurch">Source</a> <a href="https://github.com/patrickcampb3ll/lurch/issues">Report a problem</a></footer>
 <script>
 // Paying opens PayPal in a new tab. This page can't see whether it was paid, so it asks.
 for (const a of document.querySelectorAll(".pay")) a.addEventListener("click", () => document.querySelectorAll(".paid").forEach(p => p.hidden = false));

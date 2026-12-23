@@ -15,6 +15,8 @@ Lurch sits in your menu bar and watches the programs, AI agents and network on y
 - **Missing updates and risky Chrome extensions.**
 - **What wears the Mac out.** Runaway tabs, bloated apps and a battery draining too fast.
 
+**Freeze All Agents** makes every agent stand still until you let it go. **Undo What an Agent Did** puts a project back as it was before the agent worked in it, once you've turned that on.
+
 With **Act on His Own** he stops the clear cases himself. It's off until you turn it on.
 
 ## What he can't do

@@ -44,5 +44,16 @@ start stop -autoAction "Stop It"; sleep 9
 for p in $helper $fake; do kill -0 $p 2>/dev/null && { echo "FAIL  Stop It"; fails=1; }; done
 want stop 'unknown program' "it is found again when Lurch starts later"
 grep -q 'Stopped update-helper' "$T/stop/history.jsonl" && echo "ok    Stop It stops it" || { echo "FAIL  Stop It stops it"; fails=1; }
+pkill -f "$bin.*$T/stop"; sleep 1
+# On his own: he stops the clear case, only notes what an agent tries out, and still asks about the rest.
+cp "$T/update-helper" "$T/stranger"
+("$T/stranger" &) ; helper=$(pgrep -f "$T/stranger")       # nobody's child, so not an agent's when an agent runs this script
+"$T/WindowServer" & fake=$!
+cp "$T/update-helper" "$T/built"; "$T/codex" "$T/built" &
+sleep 2; start alone -onHisOwn YES; sleep 9
+kill -0 $fake 2>/dev/null; [ $? = 1 ] && grep -q 'Stopped a fake WindowServer.*"auto"' "$T/alone/history.jsonl"; r=$?
+[ $r = 0 ] && echo "ok    on his own he stops a clear fake" || { echo "FAIL  on his own he stops a clear fake"; fails=1; }
+grep -q '"noted".*"built"' "$T/alone/history.jsonl" && ! grep -q '"security".*"built"' "$T/alone/history.jsonl" && echo "ok    and only notes what an agent tries out" || { echo "FAIL  and only notes what an agent tries out"; fails=1; }
+kill -0 $helper 2>/dev/null && grep -q '"security".*stranger' "$T/alone/history.jsonl" && echo "ok    and still asks about the rest" || { echo "FAIL  and still asks about the rest"; fails=1; }
 [ -n "$1" ] && cat "$T"/*/history.jsonl > "$1/guard.txt"
 exit $fails

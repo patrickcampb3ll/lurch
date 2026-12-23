@@ -322,34 +322,37 @@ public enum Gate {
     /// What Lurch wants the user to decide first, or nil when it may simply go on. `near`: the secret this agent went
     /// near a moment ago. `isNew`: it hasn't been there before.
     public static func judge(_ l: Look, agent: String, near: (what: String, seconds: Int)?, isNew: (String) -> Bool) -> Finding? {
-        func hold(_ why: String, _ title: String, _ body: String, _ detail: String) -> Finding {
+        func hold(_ why: String, _ title: String, _ body: String, _ detail: String, _ line: String) -> Finding {
             var f = Finding(kind: .held, program: l.program ?? l.sender ?? agent, title: title, body: body,
                 advice: "It is waiting for you. Allow Once also lets the same thing pass for the next ten minutes. Without an answer, it is refused.",
                 key: "held|\(agent)|\(why)|\(detail)")
             f.agent = agent
+            f.line = line
             f.needles = l.sites + [l.secretFile].compactMap { $0 }.filter { !$0.isEmpty }
             return f
         }
-        if l.meddles { return hold("lurch", "\(agent) wants to change Lurch", "It asked for something that would stop Lurch or change his files.", "") }
-        if l.loosens { return hold("rules", "\(agent) wants to change its own settings", "Those can switch off the question it asks Lurch, or let it do more without asking you.", "") }
-        if l.isTooLong { return hold("long", "\(agent) wants to run a very long command", "It is too long for Lurch to read, so he can't tell what it does.", "") }
+        if l.meddles { return hold("lurch", "\(agent) wants to change Lurch", "It asked for something that would stop Lurch or change his files.", "", "Refuse, unless you asked for it.") }
+        if l.loosens { return hold("rules", "\(agent) wants to change its own settings", "Those can switch off the question it asks Lurch, or let it do more without asking you.", "", "Fine if you asked for it.") }
+        if l.isTooLong { return hold("long", "\(agent) wants to run a very long command", "It is too long for Lurch to read, so he can't tell what it does.", "", "Too long for me to read.") }
         if let what = l.secret {
             if let s = l.sender {
                 return hold("send", "\(agent) wants to send out \(what)",
-                            "It asked to run \(s) together with \(what)." + (l.sites.isEmpty ? " Lurch can't read where they would go." : " It would contact \(l.sites.prefix(3).joined(separator: ", "))\(l.sites.count > 3 ? " and \(l.sites.count - 3) more" : "")."), "\(what)|\(l.sites.joined(separator: ","))")
+                            "It asked to run \(s) together with \(what)." + (l.sites.isEmpty ? " Lurch can't read where they would go." : " It would contact \(l.sites.prefix(3).joined(separator: ", "))\(l.sites.count > 3 ? " and \(l.sites.count - 3) more" : "")."), "\(what)|\(l.sites.joined(separator: ","))",
+                            l.sites.isEmpty ? "I can't read where to." : "To \(l.sites[0])\(l.sites.count > 1 ? " and \(l.sites.count - 1) more" : "").")
             }
             return hold("open", "\(agent) wants to open \(what)",
-                        "It asked to \(l.program.map { "run \($0) on" } ?? "open") \(what). What an agent reads goes to the company that runs its AI.", what)
+                        "It asked to \(l.program.map { "run \($0) on" } ?? "open") \(what). What an agent reads goes to the company that runs its AI.", what, "Fine if you asked for it.")
         }
         if let from = l.runsUnsaved {
             return hold("unsaved", "\(agent) wants to run something straight from the internet",
-                        "Nobody would see the code first." + (from.isEmpty ? "" : " It comes from \(from)."), from)
+                        "Nobody would see the code first." + (from.isEmpty ? "" : " It comes from \(from)."), from, from.isEmpty ? "I can't read where from." : "From \(from).")
         }
         if let near {
             let new = l.sites.first(where: isNew)
             if new != nil || l.isBlind {
                 return hold("after", "\(agent) wants to contact a new place",
-                            "It went near \(near.what) \(ago(near.seconds)). Now it wants to contact \(new ?? "an address that Lurch can't read"), where it hasn't been before.", "\(near.what)|\(new ?? "")")
+                            "It went near \(near.what) \(ago(near.seconds)). Now it wants to contact \(new ?? "an address that Lurch can't read"), where it hasn't been before.", "\(near.what)|\(new ?? "")",
+                            "\(new.map { "To \($0), right" } ?? "Right") after going near \(near.what).")
             }
         }
         return nil

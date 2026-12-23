@@ -1,5 +1,11 @@
 # Changes
 
+## 0.11
+
+- Alerts are one short line. Click one for the details and the other buttons.
+- **Act on His Own** (was: Look After Chrome While I'm Away) now also stops fakes of macOS programs, fake password windows and keychain copying, and refuses an agent that a page told to send out your secrets. He tells you afterwards, and **Allow** beside it lets it run next time.
+- With it on, programs an agent builds and tries out, and startup items from known makers, are noted without ringing.
+
 ## 0.10
 
 - Ask Me First: Claude Code and Codex can ask Lurch before they act. Ordinary work goes on; sending or opening your secrets, running code straight from the internet, and meddling with Lurch wait for your answer. Off until you switch it on in the gear menu.

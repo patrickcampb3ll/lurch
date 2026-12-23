@@ -23,6 +23,7 @@ final class Engine: ObservableObject {
     @Published private(set) var working = false
     @Published private(set) var chromeIsOpen = false
     @Published private(set) var deeds: [History.Entry] = []     // what he did on his own lately
+    @Published private(set) var settled: [String: Finding] = [:]    // stopped by himself, and can be allowed from now on
     @Published private(set) var obstacle: String?
     @Published private(set) var power: BatteryWatch.Reading?
     @Published private(set) var programs = Sentry.Summary()
@@ -141,6 +142,7 @@ final class Engine: ObservableObject {
             self?.queue.async { self?.post(issue, kind: "security", detail: f.title, news: true) }
         }
         gate.onHold = raise
+        gate.onRefused = { [weak self] f in self?.queue.async { self?.deed(Autonomy.said(f), name: f.agent ?? "AI agent", tell: true) } }
         gate.onMissing = raise
         gate.onOver = gone
         sentry.onFinding = { [weak self] f, id, show in
@@ -159,7 +161,33 @@ final class Engine: ObservableObject {
     private func report(_ f: Finding, _ id: ProcID?, _ show: String) {
         let issue = Issue(id: f.key, alert: .security(f), proc: id, appPath: nil,
                           name: f.kind == .agentTool ? "AI agent" : (f.program as NSString).lastPathComponent, finding: f, show: show)
-        queue.async { self.post(issue, kind: "security", detail: f.title, news: true) }
+        let ring = { self.queue.async { self.post(issue, kind: "security", detail: f.title, news: true) } }
+        // A test may only stop what it started itself.
+        let isOurs = Switch.text("supportDir").map { show.contains(($0 as NSString).deletingLastPathComponent) } ?? true
+        guard UserDefaults.standard.bool(forKey: "onHisOwn"), isOurs else { return ring() }
+        switch Autonomy.answer(to: f) {
+        case .ring: ring()
+        case .note:
+            queue.async {
+                if f.kind == .startup { self.sentry.allow(f); self.deed(Autonomy.said(f), name: issue.name) }
+                else { self.history.add(.init(date: Date(), kind: "noted", name: issue.name, detail: f.title)) }
+            }
+        case .stop:
+            guard let id else { return ring() }
+            sentry.stop(id, name: issue.name) { said in
+                guard said.hasPrefix("Stopped") else { return ring() }     // it couldn't be stopped, or was gone already
+                let text = Autonomy.said(f), isNews = self.settled[text] == nil
+                self.settled[text] = f
+                self.queue.async { self.deed(text, name: issue.name, tell: isNews) }
+            }
+        }
+    }
+
+    /// He stopped something that was fine.
+    func allowNextTime(_ f: Finding, _ text: String) {
+        allow(f)
+        settled[text] = nil
+        message = "I won't stop that again. Start it once more."
     }
 
     private func answer(_ words: [String], from who: Caller) -> [String: Any] {
@@ -266,8 +294,7 @@ final class Engine: ObservableObject {
         guard System.secondsAway >= tabPolicy.awayFor, may(), may() else { return }     // still away, a moment later?
         let said = Chrome.stopTab(id)
         memo.stops.append(now)
-        deed("\(said) It had been busy for \(Int((now - e.since) / 60)) minutes while you were away. Reload it to get it back.",
-             tell: true)
+        deed((said.hasSuffix(".") ? String(said.dropLast()) : said) + " while you were away.", tell: true)
         over(issueID(id))
     }
 
@@ -285,8 +312,8 @@ final class Engine: ObservableObject {
         restart(chrome, onHisOwn: true)
     }
 
-    private func deed(_ text: String, tell: Bool = false) {
-        history.add(.init(date: Date(), kind: "auto", name: "Google Chrome", detail: text))
+    private func deed(_ text: String, name: String = "Google Chrome", tell: Bool = false) {
+        history.add(.init(date: Date(), kind: "auto", name: name, detail: text))
         let deeds = lately()
         DispatchQueue.main.async {
             self.deeds = deeds

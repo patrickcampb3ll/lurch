@@ -119,6 +119,13 @@ public struct Trail {
         return "The last thing it read from outside was \(last.label), \(ago)."
     }
 
+    static func givesOrders(_ cause: String) -> Bool { cause.hasSuffix("gives orders to AI agents.") }
+    /// The page or file in that sentence, if it is a likely cause.
+    static func place(_ cause: String) -> String? {
+        guard cause.hasPrefix("Likely cause: "), let a = cause.range(of: " it read "), let b = cause.range(of: ", which mentions ", range: a.upperBound..<cause.endIndex) else { return nil }
+        return String(cause[a.upperBound..<b.lowerBound])
+    }
+
     /// The end of a session's file, with what its helpers wrote beside it. Only files where agents keep their records.
     public static func read(_ path: String, home: String, limit: UInt64 = 3_000_000) -> Trail? {
         func real(_ p: String) -> String { URL(fileURLWithPath: p).resolvingSymlinksInPath().path }

@@ -52,6 +52,9 @@ public struct Finding: Equatable {
     public var key: String
     public var agent: String?           // the AI agent that started the program
     public var needles: [String] = []   // names to look for in its session
+    public var isMild = false           // normal most of the time
+    var line: String?
+    var source: String?                 // what probably gave the agent the idea
     public init(kind: Kind, program: String, title: String, body: String, advice: String, key: String) {
         self.kind = kind; self.program = program; self.title = title; self.body = body; self.advice = advice; self.key = key
     }
@@ -61,8 +64,32 @@ public struct Finding: Equatable {
 
     public func adding(_ more: String) -> Finding {
         var f = Finding(kind: kind, program: program, title: title, body: body + " " + more, advice: advice, key: key)
-        (f.agent, f.needles) = (agent, needles)
+        (f.agent, f.needles, f.isMild, f.line, f.source) = (agent, needles, isMild, line, Trail.place(more) ?? source)
         return f
+    }
+
+    /// All that is shown at first: a few words after the title.
+    public var brief: String {
+        let name = (program as NSString).lastPathComponent, start = agent.map { " \($0) started it." } ?? ""
+        let s: String
+        switch kind {
+        case .tampered: s = "Its signature no longer matches."
+        case .impostor: s = "Apple didn't make it."
+        case .oddPlace: s = "Nobody has signed \(name)." + start
+        case .browserLaunch: s = "It has no reason to."
+        case .passwordTrap: s = "Don't type it."
+        case .passwordTheft: s = "Stop it, unless this was you."
+        case .downloadAndRun: s = "Fine for an installer you started." + start
+        case .agentSecrets: s = "Fine if you asked for it."
+        case .agentTheft: s = "Stop it, unless you know the place."
+        case .agentTool: s = "Fine if you added it."
+        case .startup: s = "Fine if you just installed something."
+        case .gateGone: s = "Put it back, unless this was you."
+        case .memory: s = "I put them back."
+        default: s = line ?? body.components(separatedBy: ". ")[0].trimmingCharacters(in: CharacterSet(charactersIn: ".")) + "."
+        }
+        guard let source else { return s }
+        return (s.hasPrefix("Fine") ? "" : s + " ") + "\(source) probably told it to."
     }
 }
 
@@ -175,11 +202,13 @@ public struct StartupItem: Codable, Equatable {
         let odd = Rules.isOddPlace(program, home: home) || !maker.isKnown
             || (Rules.interpreters.contains((program as NSString).lastPathComponent) && arguments.count > 1)
         let by = maker.isKnown ? "" : " Its maker is unknown."
-        return Finding(kind: .startup, program: program,
+        var f = Finding(kind: .startup, program: program,
                        title: changed ? "A startup item was changed" : "Something new starts by itself",
                        body: "\(label) will run \(program) without being asked.\(by)",
                        advice: odd ? "Malware uses this to survive a restart. If you didn't just install something, choose Show in Finder and move it to the Trash."
                            : "This is normal right after installing or updating an app. If you know it, choose Allow.",
                        key: "startup|\(file)|" + ([program] + arguments).joined(separator: " "))
+        f.isMild = !odd && !changed
+        return f
     }
 }

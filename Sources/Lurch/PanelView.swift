@@ -45,6 +45,7 @@ struct PanelView: View {
                             HStack(alignment: .firstTextBaseline) {
                                 Text(d.detail).font(.callout).fixedSize(horizontal: false, vertical: true)
                                 Spacer()
+                                if let f = engine.settled[d.detail] { Button("Allow") { engine.allowNextTime(f, d.detail) }.controlSize(.mini) }
                                 Text(d.date, style: .time).font(.caption).foregroundStyle(Style.faint)
                             }
                         }
@@ -118,7 +119,7 @@ struct PanelView: View {
             Menu {
                 Button("Restart Chrome Now") { engine.restartChrome() }
                     .disabled(engine.working || !engine.chromeIsOpen)
-                Toggle("Look After Chrome While I'm Away", isOn: $onHisOwn)
+                Toggle("Act on His Own", isOn: $onHisOwn)
                 Toggle("Look Up Updates Online", isOn: $online)
                 Divider()
                 Button("What Your Agents Did…") { Self.timeline.show(engine.chronicle) }
@@ -224,27 +225,45 @@ struct IssueView: View {
     let issue: Issue
     let engine: Engine
     var wish: Office.Wish?
+    @State private var isOpen = false
+
+    private func buttons(_ all: [Action]) -> some View {
+        HStack(spacing: 6) {
+            ForEach(all, id: \.self) { a in
+                Button(a.rawValue) { engine.perform(a, issueID: issue.id) }.disabled(engine.working)
+            }
+        }
+        .controlSize(.small)
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(issue.alert.title).fontWeight(.semibold)
-            Text(issue.alert.body).font(.callout)
-            Text(issue.alert.advice).font(.caption).foregroundStyle(Style.faint)
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(issue.alert.title).font(.callout).fontWeight(.semibold)
+                Spacer()
+                Image(systemName: isOpen ? "chevron.up" : "chevron.down").font(.caption2).foregroundStyle(Style.faint)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { isOpen.toggle() }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint("Shows the details")
+            if isOpen {
+                Text(issue.alert.body).font(.caption)
+                Text(issue.alert.advice).font(.caption).foregroundStyle(Style.faint)
+                if !issue.alert.more.isEmpty { HStack { Spacer(); buttons(issue.alert.more) } }
+            }
             if let w = wish {
                 Text("\(w.who) would choose \(w.action.rawValue): “\(w.why)”").font(.callout).italic()
             }
-            HStack {
+            HStack(alignment: .center) {
+                if !isOpen { Text(issue.alert.brief).font(.caption).foregroundStyle(Style.faint) }
                 Spacer()
-                ForEach(issue.alert.actions, id: \.self) { a in
-                    Button(a.rawValue) { engine.perform(a, issueID: issue.id) }
-                        .disabled(engine.working)
-                }
+                buttons(issue.alert.main).fixedSize()
             }
-            .controlSize(.small)
         }
         .fixedSize(horizontal: false, vertical: true)
-        .padding(12)
+        .padding(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 10))
         .background(Style.slab, in: RoundedRectangle(cornerRadius: 6))
-        .overlay(alignment: .leading) { Rectangle().fill(Style.blood).frame(width: 2).padding(.vertical, 8) }
+        .overlay(alignment: .leading) { Rectangle().fill(Style.blood).frame(width: 2).padding(.vertical, 7) }
     }
 }

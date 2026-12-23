@@ -116,12 +116,16 @@ Unsaved typing in a web page is lost when its tab is stopped or Chrome restarts.
 
 ## On his own
 
-Turn on **Look After Chrome While I'm Away** in the gear menu (it is off at first) and he will, without asking:
+Turn on **Act on His Own** in the gear menu (it is off at first) and he will, without asking:
+
+- **stop clear attacks:** a program posing as part of macOS, a fake password window, or something copying your keychain. **Allow** beside it in the panel lets it run next time.
+- **refuse an agent** that wants to send out your secrets right after reading a page that gives orders to AI agents. This needs **Ask Me First**.
+- **stay quiet** about unsigned programs an agent builds and tries out, and about new startup items from known makers. They are only noted, so a bad program that a tricked agent starts from a temporary folder no longer rings by itself.
 
 - **stop** a tab that has been busy for ten minutes, when nobody has touched the Mac for ten minutes. At most three a day.
 - **restart Chrome** when nobody has touched the Mac for 15 minutes, and it has been open for 20 hours, or is over the memory limit and has grown by half since it settled in.
 
-He leaves Chrome alone while it plays something or is in a call, and does not restart it during a download or with more than one profile open. He never forces Chrome to close on his own, and never touches other apps. Everything he does is in the panel, and stops and restarts are also announced.
+He leaves Chrome alone while it plays something or is in a call, and does not restart it during a download or with more than one profile open. He never forces Chrome to close on his own, and never quits other apps. Everything he does is in the panel, and stops and restarts are also announced.
 
 ## Install
 

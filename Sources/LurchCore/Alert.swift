@@ -25,9 +25,17 @@ public enum Culprit: Equatable {
 
 public struct Alert {
     public let title: String
-    public let body: String         // what is happening: also the notification's text
+    public let body: String         // what is happening
     public let advice: String
     public let actions: [Action]
+    public let brief: String        // all that is shown at first, also in the notification
+
+    /// The two that matter. The rest is under the details.
+    public var main: [Action] {
+        let a = actions.filter { ![.showInFinder, .activityMonitor].contains($0) }
+        return a.count > 2 ? [a[0], a[a.count - 1]] : a
+    }
+    public var more: [Action] { actions.filter { !main.contains($0) } }
 
     static func actions(_ c: Culprit, canRestartChrome: Bool) -> [Action] {
         switch c {
@@ -65,12 +73,13 @@ public struct Alert {
         return Alert(title: "\(label) is running hard",
                      body: "It has used \(Int(percent.rounded()))% of a processor core for \(time) "
                          + "(process \(pid)).", advice: advice(culprit),
-                     actions: actions(culprit, canRestartChrome: canRestartChrome))
+                     actions: actions(culprit, canRestartChrome: canRestartChrome),
+                     brief: "\(Int(percent.rounded()))% of a core for \(time).")
     }
 
     public static func security(_ f: Finding) -> Alert {
         Alert(title: f.title, body: f.body, advice: f.advice,
-              actions: actions(f))
+              actions: actions(f), brief: f.brief)
     }
 
     static func actions(_ f: Finding) -> [Action] {
@@ -91,7 +100,8 @@ public struct Alert {
         return Alert(title: "The battery is draining fast",
                      body: "At this rate it lasts about \(left) more. \(name) is using the most: "
                          + "\(Int(percent.rounded()))% of a processor core.",
-                     advice: advice(culprit), actions: actions(culprit, canRestartChrome: canRestartChrome))
+                     advice: advice(culprit), actions: actions(culprit, canRestartChrome: canRestartChrome),
+                     brief: "About \(left) left. \(name) uses the most.")
     }
 
     /// `restartHelps` is false when Chrome is about as big as it was just after opening.
@@ -104,7 +114,8 @@ public struct Alert {
                      advice: restartHelps ? advice(culprit)
                          : "Restarting won't help: this is about its size with your tabs just opened. Close tabs you "
                              + "don't need, or turn on Memory Saver in Chrome's Settings > Performance.",
-                     actions: restartHelps ? actions(culprit, canRestartChrome: canRestartChrome) : [.ignore])
+                     actions: restartHelps ? actions(culprit, canRestartChrome: canRestartChrome) : [.ignore],
+                     brief: "\(name == "Google Chrome" ? "Chrome" : name) uses \(gb(bytes)) of \(gb(ram))." + (restartHelps ? "" : " Close some tabs."))
     }
 
     public static func gb(_ bytes: Double) -> String {

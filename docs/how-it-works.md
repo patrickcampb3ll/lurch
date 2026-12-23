@@ -70,7 +70,7 @@ Every look reads what the battery is supplying. Averaged over ten minutes, if a 
 
 ## On his own
 
-The rules are in `RestartPolicy.swift`, each with a test. Everything is checked again right before he acts. Growth is measured against Chrome's settled size, so many tabs that are simply big don't cause one restart after another.
+What he settles himself about programs and agents is in `Autonomy.swift`. The rules for Chrome are in `RestartPolicy.swift`, each with a test. Everything is checked again right before he acts. Growth is measured against Chrome's settled size, so many tabs that are simply big don't cause one restart after another.
 
 ## Restarting Chrome
 

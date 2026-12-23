@@ -32,7 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         center.delegate = self
         // One category per set of buttons.
         engine.onIssue = { [weak self] in self?.notify($0) }
-        engine.onDeed = { [weak self] in self?.notify(title: "Lurch looked after Chrome", body: $0, id: UUID().uuidString, category: "") }
+        engine.onDeed = { [weak self] in self?.notify(title: "Taken care of", body: $0, id: UUID().uuidString, category: "") }
         engine.onWish = { [weak self] title, body, i in self?.notify(title: title, body: body, id: i.id, category: Self.category(i.alert.actions)) }
         engine.onOver = { center.removeDeliveredNotifications(withIdentifiers: [$0]) }
         center.setNotificationCategories(Set(Self.buttonSets.map { set in
@@ -86,7 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     func applicationWillTerminate(_ n: Notification) { engine.stop() }
 
     private func notify(_ issue: Issue) {
-        notify(title: issue.alert.title, body: issue.alert.body, id: issue.id, category: Self.category(issue.alert.actions))
+        notify(title: issue.alert.title, body: issue.alert.brief, id: issue.id, category: Self.category(issue.alert.actions))
     }
 
     private func notify(title: String, body: String, id: String, category: String) {

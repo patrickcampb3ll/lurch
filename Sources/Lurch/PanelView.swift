@@ -1,0 +1,131 @@
+import LurchCore
+import ServiceManagement
+import SwiftUI
+
+struct PanelView: View {
+    @ObservedObject var engine: Engine
+    @AppStorage("dailyRestart") private var dailyRestart = false
+    @AppStorage("notify") private var notify = true
+    @State private var atLogin = SMAppService.mainApp.status == .enabled
+
+    private let shown = 3       // more than this would run off the screen
+
+    var body: some View {
+        VStack(spacing: 0) {
+            banner
+            VStack(alignment: .leading, spacing: 12) {
+                header
+                ForEach(engine.issues.prefix(shown)) { IssueView(issue: $0, engine: engine) }
+                if engine.issues.count > shown {
+                    Text("and \(engine.issues.count - shown) more").font(.caption).foregroundStyle(Style.faint)
+                }
+                if let m = engine.message {
+                    HStack(spacing: 6) {
+                        if engine.working { ProgressView().controlSize(.small) }
+                        Text(m).font(.callout).foregroundStyle(Style.faint)
+                    }
+                }
+                rule
+                VStack(spacing: 8) {
+                    row("cpu", "Busiest", engine.busiest.map { "\($0.name), \(Int($0.percent.rounded()))%" } ?? "Measuring…")
+                    row("memorychip", "Most memory", engine.biggest.map { "\($0.name), \(Alert.gb($0.bytes))" } ?? "Measuring…")
+                    row("internaldrive", "Swap", Alert.gb(engine.swap))
+                }
+                if !engine.worst.isEmpty {
+                    rule
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("This week").font(.caption).foregroundStyle(Style.faint)
+                        ForEach(engine.worst, id: \.name) { w in
+                            HStack {
+                                Text(w.name).lineLimit(1)
+                                Spacer()
+                                Text(w.count == 1 ? "1 alert" : "\(w.count) alerts").foregroundStyle(Style.faint)
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(EdgeInsets(top: 6, leading: 16, bottom: 16, trailing: 16))
+        }
+        .frame(width: 330)
+        .foregroundStyle(Style.text)
+        .background(Style.soil)
+        .environment(\.colorScheme, .dark)
+        .tint(Style.faint)
+    }
+
+    private var banner: some View {
+        Graveyard(trouble: !engine.issues.isEmpty)
+            .frame(height: 110)
+            .overlay(alignment: .topLeading) {
+                Text("Lurch")
+                    .font(.system(size: 21, weight: .regular, design: .serif))
+                    .tracking(3)
+                    .foregroundStyle(Style.text)
+                    .padding(16)
+            }
+    }
+
+    private var rule: some View { Rectangle().fill(Style.line).frame(height: 1) }
+
+    private var header: some View {
+        HStack {
+            Text(engine.issues.isEmpty ? "All quiet" : "You rang?").font(.headline)
+            Spacer()
+            Menu {
+                Button("Restart Chrome Now") { engine.restartChrome() }
+                    .disabled(engine.working || !engine.chromeIsOpen)
+                Toggle("Restart Chrome Daily When Away", isOn: $dailyRestart)
+                Divider()
+                Toggle("Notifications", isOn: $notify)
+                Toggle("Open at Login", isOn: $atLogin)
+                Divider()
+                Button("Quit Lurch") { NSApp.terminate(nil) }
+            } label: {
+                Image(systemName: "gearshape").foregroundStyle(Style.text)
+            }
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().tint(Style.text)
+            .accessibilityLabel("Settings")
+        }
+        // Asks for the Downloads folder now, while someone is here to answer.
+        .onChange(of: dailyRestart) { on in if on { DispatchQueue.global().async { _ = Chrome.downloading } } }
+        .onChange(of: atLogin) { on in
+            do { try on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister() } catch {}
+            atLogin = SMAppService.mainApp.status == .enabled
+        }
+    }
+
+    private func row(_ icon: String, _ label: String, _ value: String) -> some View {
+        HStack {
+            Image(systemName: icon).frame(width: 18).foregroundStyle(Style.faint)
+            Text(label)
+            Spacer()
+            Text(value).foregroundStyle(Style.faint).monospacedDigit().lineLimit(1)
+        }
+    }
+}
+
+struct IssueView: View {
+    let issue: Issue
+    let engine: Engine
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(issue.alert.title).fontWeight(.semibold)
+            Text(issue.alert.body).font(.callout)
+            Text(issue.alert.advice).font(.caption).foregroundStyle(Style.faint)
+            HStack {
+                Spacer()
+                ForEach(issue.alert.actions, id: \.self) { a in
+                    Button(a.rawValue) { engine.perform(a, issueID: issue.id) }
+                        .disabled(engine.working)
+                }
+            }
+            .controlSize(.small)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(12)
+        .background(Style.slab, in: RoundedRectangle(cornerRadius: 6))
+        .overlay(alignment: .leading) { Rectangle().fill(Style.blood).frame(width: 2).padding(.vertical, 8) }
+    }
+}

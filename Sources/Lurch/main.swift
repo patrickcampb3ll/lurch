@@ -1,0 +1,154 @@
+import AppKit
+import LurchCore
+import Combine
+import ServiceManagement
+import SwiftUI
+import UserNotifications
+
+final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate, NSPopoverDelegate {
+    private let engine = Engine()
+    private let popover = NSPopover()
+    private var item: NSStatusItem!
+    private var watching: AnyCancellable?
+
+    func applicationDidFinishLaunching(_ n: Notification) {
+        item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        item.button?.target = self
+        item.button?.action = #selector(toggle)
+        popover.behavior = .transient
+        popover.delegate = self
+        popover.appearance = NSAppearance(named: .darkAqua)
+        let host = NSHostingController(rootView: PanelView(engine: engine))
+        host.sizingOptions = .preferredContentSize
+        popover.contentViewController = host
+        watching = engine.$issues.sink { [weak self] in self?.setIcon(trouble: !$0.isEmpty) }
+
+        let center = UNUserNotificationCenter.current()
+        center.delegate = self
+        // One category per set of buttons.
+        engine.onIssue = { [weak self] in self?.notify($0) }
+        engine.onOver = { center.removeDeliveredNotifications(withIdentifiers: [$0]) }
+        center.setNotificationCategories(Set(Self.buttonSets.map { set in
+            UNNotificationCategory(identifier: Self.category(set), actions: set.map {
+                UNNotificationAction(identifier: $0.rawValue, title: $0.rawValue,
+                                     options: $0 == .stopTab || $0 == .quitApp ? .destructive : [])
+            }, intentIdentifiers: [])
+        }))
+        if UserDefaults.standard.bool(forKey: "notify") { center.requestAuthorization(options: [.alert, .sound]) { _, _ in } }
+        // scripts and first-time setup can start the app with: --args -openAtLogin YES
+        if UserDefaults.standard.bool(forKey: "openAtLogin") {
+            do { try SMAppService.mainApp.register() } catch { NSLog("open at login: \(error.localizedDescription)") }
+        }
+        // Asks for the Downloads folder now, not while nobody is here to answer.
+        if UserDefaults.standard.bool(forKey: "dailyRestart") {
+            DispatchQueue.global().async { NSLog("downloads folder readable: \(Chrome.downloading != nil)") }
+        }
+        engine.start()
+        TestHooks.start(engine)
+    }
+
+    private static let buttonSets: [[Action]] = [
+        [.restartChrome, .stopTab, .ignore], [.stopTab, .ignore], [.restartChrome, .ignore],
+        [.activityMonitor, .quitApp, .ignore], [.activityMonitor, .ignore],
+    ]
+    private static func category(_ a: [Action]) -> String { a.map(\.rawValue).sorted().joined(separator: "|") }
+
+    private func setIcon(trouble: Bool) { item.button?.image = MenuBarIcon.image(trouble: trouble) }
+
+    @objc private func toggle() {
+        if popover.isShown { popover.performClose(nil) } else { open() }
+    }
+
+    private func open() {
+        guard let b = item.button, !popover.isShown else { return }
+        NSApp.activate(ignoringOtherApps: true)
+        popover.show(relativeTo: b.bounds, of: b, preferredEdge: .minY)
+    }
+
+    func popoverDidClose(_ n: Notification) { engine.clearMessage() }
+
+    private func notify(_ issue: Issue) {
+        guard UserDefaults.standard.bool(forKey: "notify") else { return }
+        let c = UNMutableNotificationContent()
+        c.title = issue.alert.title
+        c.body = issue.alert.body
+        c.sound = .default
+        c.categoryIdentifier = Self.category(issue.alert.actions)
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: issue.id, content: c, trigger: nil)) {
+            if let e = $0 { NSLog("notification not shown: \(e.localizedDescription)") }
+        }
+    }
+
+    func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification) async
+        -> UNNotificationPresentationOptions { [.banner, .list, .sound] }
+
+    func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse) async {
+        let id = r.notification.request.identifier, choice = r.actionIdentifier
+        await MainActor.run {
+            if let a = Action(rawValue: choice) { engine.perform(a, issueID: id) }
+            else if choice == UNNotificationDefaultActionIdentifier { open() }
+        }
+    }
+}
+
+/// For scripts/check-app.sh. Does nothing unless the app is started with these arguments.
+enum TestHooks {
+    static func start(_ engine: Engine) {
+        let d = UserDefaults.standard
+        if let wanted = d.string(forKey: "autoAction").flatMap(Action.init(rawValue:)) {
+            Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
+                if !engine.working, let i = engine.issues.first(where: { $0.alert.actions.contains(wanted) }) {
+                    engine.perform(wanted, issueID: i.id)
+                }
+            }
+        }
+        if let path = d.string(forKey: "renderPanel") {
+            var had = false
+            Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
+                guard !had || engine.issues.isEmpty == false else { return }
+                had = !engine.issues.isEmpty
+                MainActor.assumeIsolated { render(engine, to: path + (had ? "-alert.png" : "-calm.png")) }
+            }
+        }
+    }
+
+    @MainActor private static func render(_ engine: Engine, to path: String) {
+        let v = NSHostingView(rootView: PanelView(engine: engine))
+        v.appearance = NSAppearance(named: .darkAqua)
+        v.frame = CGRect(origin: .zero, size: v.fittingSize)
+        let w = NSWindow(contentRect: v.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        w.isReleasedWhenClosed = false
+        w.contentView = v
+        v.layoutSubtreeIfNeeded()
+        guard let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return }
+        v.cacheDisplay(in: v.bounds, to: rep)
+        try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+    }
+}
+
+if let path = UserDefaults.standard.string(forKey: "renderIcon") {
+    MainActor.assumeIsolated {
+        let r = ImageRenderer(content: AppIconView())
+        if let i = r.cgImage {
+            try? NSBitmapImageRep(cgImage: i).representation(using: .png, properties: [:])?
+                .write(to: URL(fileURLWithPath: path))
+        }
+        // Both menu bar icons side by side, to look at.
+        let menu = ImageRenderer(content: HStack(spacing: 6) {
+            Image(nsImage: MenuBarIcon.image(trouble: false))
+            Image(nsImage: MenuBarIcon.image(trouble: true))
+        }.foregroundStyle(.white).padding(6).background(.black))
+        menu.scale = CGFloat(max(2, UserDefaults.standard.integer(forKey: "menuScale")))
+        if let i = menu.cgImage {
+            try? NSBitmapImageRep(cgImage: i).representation(using: .png, properties: [:])?
+                .write(to: URL(fileURLWithPath: path + ".menu.png"))
+        }
+    }
+    exit(0)
+}
+
+let app = NSApplication.shared
+let delegate = AppDelegate()
+app.delegate = delegate
+app.setActivationPolicy(.accessory)
+app.run()

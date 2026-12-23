@@ -1,0 +1,51 @@
+import LurchCore
+import CoreGraphics
+import Darwin
+import Foundation
+
+enum System {
+    static let ram = Double(ProcessInfo.processInfo.physicalMemory)
+
+    @discardableResult
+    static func run(_ tool: String, _ args: [String]) -> String {
+        let p = Process(), pipe = Pipe()
+        p.executableURL = URL(fileURLWithPath: tool)
+        p.arguments = args
+        p.environment = ["LC_ALL": "C", "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"]
+        p.standardOutput = pipe
+        p.standardError = FileHandle.nullDevice
+        do { try p.run() } catch { return "" }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()   // before waiting, or it can hang
+        p.waitUntilExit()
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    static func processes() -> [Proc] { PS.parse(run("/bin/ps", ["-Axo", PS.columns])) }
+
+    static func process(_ pid: Int32) -> Proc? {
+        PS.parse(run("/bin/ps", ["-o", PS.columns, "-p", "\(pid)"])).first
+    }
+
+    static func arguments(_ pid: Int32) -> String { run("/bin/ps", ["-ww", "-o", "args=", "-p", "\(pid)"]) }
+
+    /// Memory as Activity Monitor counts it, compressed and swapped parts included.
+    static func footprint(_ pid: Int32) -> Double {
+        var info = rusage_info_v4()
+        let ok = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
+                proc_pid_rusage(pid, RUSAGE_INFO_V4, $0)
+            }
+        }
+        return ok == 0 ? Double(info.ri_phys_footprint) : 0
+    }
+
+    static var swapUsed: Double {
+        var s = xsw_usage()
+        var size = MemoryLayout<xsw_usage>.size
+        return sysctlbyname("vm.swapusage", &s, &size, nil, 0) == 0 ? Double(s.xsu_used) : 0
+    }
+
+    static var secondsAway: TimeInterval {
+        CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
+    }
+}

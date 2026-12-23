@@ -1,0 +1,37 @@
+# How it works
+
+Every 30 seconds Lurch reads the list of processes with `ps`, and each one's memory from the system.
+
+## Busy processes
+
+The processor time a process has used in total is compared with three minutes ago. That gives a true average, where the percentage `ps` prints is only a fading estimate. At 50% of one core an episode starts and you are told once, then every 30 minutes until it falls below 35% or the process ends. **Ignore** silences that episode.
+
+- After sleep, measuring starts over, so a gap is never averaged in.
+- WindowServer, which draws the screen, gets a limit of 90%.
+- Chrome is left alone for ten minutes after it opens, while it loads its tabs.
+- A process is known by its number and start time, because macOS reuses numbers. Both are checked again before anything is stopped.
+
+## Memory
+
+Memory is counted the way Activity Monitor does it, including compressed and swapped parts. The more common "resident" figure misses most of a bloated Chrome. All of an app's processes are added together.
+
+An app is reported above half of the Mac's memory, twice in a row. When swap passes half the size of the memory, the biggest app is reported from a fifth. You are told again only when it has grown by another quarter.
+
+## Restarting Chrome
+
+1. Chrome gets a normal quit signal. Killing it outright would lose the tabs.
+2. After 20 seconds without an answer it is forced, and may then ask to restore the tabs.
+3. It is opened with `--restore-last-session` and with the profile named, which skips the "Who's using Chrome?" screen.
+
+Copies of Chrome that other tools start with their own data folder are never touched. If the Downloads folder can't be read, the daily restart does not run: not knowing counts as "a download may be running".
+
+## Settings without a switch
+
+    defaults write app.lurch.mac cpuLimit -float 70
+
+- `cpuLimit`: percent of one core (50)
+- `window`: seconds to average over (180)
+- `every`: seconds between looks (30)
+- `appShare`: part of the memory one app may use, 0 to 1 (0.5)
+
+Quit and reopen Lurch afterwards.

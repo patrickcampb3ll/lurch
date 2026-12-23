@@ -1,0 +1,38 @@
+#!/bin/bash
+# Builds dist/Lurch.app, or OUT if set; UNIVERSAL=1 adds Intel Macs. Set SIGN_ID to a signing identity to keep the permissions
+# you grant across rebuilds; without it the app is signed for this Mac only.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+flags=(-c release -Xswiftc -file-prefix-map -Xswiftc "$PWD=.")
+[ -n "${UNIVERSAL:-}" ] && flags+=(--arch arm64 --arch x86_64)
+swift build "${flags[@]}"
+app="${OUT:-dist/Lurch.app}"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp "$(swift build "${flags[@]}" --show-bin-path)/Lurch" "$app/Contents/MacOS/"
+strip -S -x "$app/Contents/MacOS/Lurch"
+cat > "$app/Contents/Info.plist" <<P
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>app.lurch.mac</string>
+<key>CFBundleName</key><string>Lurch</string>
+<key>CFBundleExecutable</key><string>Lurch</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>0.1</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>LSMinimumSystemVersion</key><string>13.0</string>
+<key>CFBundleIconFile</key><string>AppIcon</string>
+<key>LSUIElement</key><true/>
+<key>NSDownloadsFolderUsageDescription</key><string>Lurch looks for unfinished downloads before it restarts Chrome.</string>
+</dict></plist>
+P
+icons=dist/AppIcon.iconset
+mkdir -p "$icons"
+"$app/Contents/MacOS/Lurch" -renderIcon "$PWD/dist/icon.png"
+for s in 16 32 128 256 512; do
+    sips -z $s $s dist/icon.png --out "$icons/icon_${s}x$s.png" >/dev/null
+    sips -z $((s * 2)) $((s * 2)) dist/icon.png --out "$icons/icon_${s}x$s@2x.png" >/dev/null
+done
+iconutil -c icns "$icons" -o "$app/Contents/Resources/AppIcon.icns"
+codesign --force --options runtime --sign "${SIGN_ID:--}" "$app"
+echo "built $app"

@@ -1,5 +1,10 @@
 # Changes
 
+## 0.14
+
+- Lurch wears dark glasses and a long black coat, in the panel, the app icon and the menu bar.
+- **Sice It, $19…** in the gear menu opens PayPal, for whoever wants to pay for him.
+
 ## 0.13
 
 - **Freeze All Agents**, in the gear menu: every AI agent and all it started stand still at once, without losing their work. **Let Go** in the panel lets them go on.

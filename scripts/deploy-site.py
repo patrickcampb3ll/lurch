@@ -12,11 +12,11 @@ def call(url, body=None, method="POST", kind="application/json"):
     try:
         with urllib.request.urlopen(r, timeout=60) as f: return json.loads(f.read() or b"{}")
     except urllib.error.HTTPError as e: sys.exit(f"refused: {e.code} {e.read().decode()[:600]}")
-files = {"/" + p.name: p.read_bytes() for p in root.iterdir() if p.suffix in (".html", ".png")}
+files = {"/" + p.name: p.read_bytes() for p in root.iterdir() if p.suffix in (".html", ".png", ".ttf", ".txt")}
 packed = {k: gzip.compress(v, mtime=0) for k, v in files.items()}
 marks = {k: hashlib.sha256(v).hexdigest() for k, v in packed.items()}
 headers = {"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
-           "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"}
+           "Content-Security-Policy": "default-src 'none'; img-src 'self'; font-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"}
 v = call(f"{api}sites/{site}/versions", {"config": {"headers": [{"glob": "**", "headers": headers}]}})["name"]
 need = call(f"{api}{v}:populateFiles", {"files": marks})
 for k, m in marks.items():

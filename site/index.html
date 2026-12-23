@@ -12,48 +12,59 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.png">
 <style>
-:root { color-scheme: dark; --soil: #0c0d11; --slab: #16181d; --line: #2a2d34; --text: #dcdcd8; --faint: #989a9e; --blood: #a8332c; }
+@font-face { font-family: Uncial; src: url(uncial.ttf); font-display: swap; }
+:root { color-scheme: dark; --soil: #0b0c0f; --slab: #14161a; --line: #2a2d33; --text: #dfddd4; --faint: #9d9d9b; --blood: #b03a30; --old: Uncial, "New York", ui-serif, Georgia, serif; }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--soil); color: var(--text); font: 18px/1.6 -apple-system, "Helvetica Neue", sans-serif; }
-main { max-width: 1040px; margin: 0 auto; padding: 72px 24px 48px; }
-h1, h2 { font-family: "New York", ui-serif, Georgia, serif; font-weight: 400; line-height: 1.15; text-wrap: balance; }
-h1 { font-size: clamp(38px, 6vw, 60px); margin: 0 0 20px; }
-h2 { font-size: 30px; margin: 0 0 20px; }
-p { margin: 0 0 16px; max-width: 62ch; }
+body { margin: 0; background: var(--soil); color: var(--text); font: 18px/1.6 -apple-system, "Helvetica Neue", sans-serif; text-align: center; }
+/* A tartan so dark you only notice it on the second look. */
+body::before { content: ""; position: absolute; inset: 0 0 auto; height: 760px; z-index: -1;
+  background:
+    repeating-linear-gradient(90deg, #b03a3024 0 2px, #0000 2px 26px, #3d5a4a26 26px 58px, #0000 58px 82px, #dfddd412 82px 83px, #0000 83px 120px),
+    repeating-linear-gradient(0deg, #b03a3024 0 2px, #0000 2px 26px, #3d5a4a26 26px 58px, #0000 58px 82px, #dfddd412 82px 83px, #0000 83px 120px);
+  -webkit-mask: linear-gradient(#000, #0000); mask: linear-gradient(#000, #0000); }
+main { max-width: 1040px; margin: 0 auto; padding: 28px 24px 48px; }
+h1, h2, .cost, .name { font-family: var(--old); font-weight: 400; line-height: 1.2; text-wrap: balance; }
+h1 { font-size: clamp(36px, 6.4vw, 66px); margin: 0 auto 24px; max-width: 14em; }
+h2 { font-size: clamp(27px, 4vw, 36px); margin: 0 auto 20px; }
+p { margin: 0 auto 16px; max-width: 60ch; text-wrap: balance; }
 a { color: inherit; text-underline-offset: 3px; }
+a:hover { color: #fff; }
 a:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
-.top { display: grid; grid-template-columns: 1fr 330px; gap: 64px; align-items: start; }
-.name { display: flex; align-items: center; gap: 12px; font: 22px "New York", ui-serif, Georgia, serif; letter-spacing: 3px; margin-bottom: 48px; }
-.name img { width: 44px; height: 44px; }
-img.panel { width: 100%; max-width: 330px; height: auto; display: block; border: 1px solid var(--line); border-radius: 10px; }
-img.wide { width: 100%; max-width: 620px; height: auto; display: block; margin-top: 28px; border: 1px solid var(--line); border-radius: 10px; }
-.get { display: inline-block; margin: 12px 0; padding: 12px 22px; background: var(--text); color: var(--soil); border-radius: 6px; text-decoration: none; font-weight: 600; }
-.get.quiet { background: none; color: var(--text); border: 1px solid var(--faint); }
-.buy { display: flex; flex-wrap: wrap; gap: 0 14px; margin-bottom: 14px; }
-.buy span { display: block; margin-top: -4px; text-align: center; color: var(--faint); font-size: 15px; }
-.buy .get { min-width: 150px; text-align: center; }
-.prices .paid { margin: 12px 0 0; }
-.name nav { margin-left: auto; display: flex; gap: 20px; font: 15px -apple-system, sans-serif; letter-spacing: 0; color: var(--faint); }
-.prices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
-.prices > div { border: 1px solid var(--line); border-radius: 10px; padding: 24px; display: flex; flex-direction: column; }
+nav { display: flex; justify-content: center; gap: 28px; font-size: 15px; color: var(--faint); }
+.name { font-size: 34px; margin: 40px 0 36px; }
+.name img { display: block; width: 84px; height: 84px; margin: 0 auto 8px; }
+img.panel, img.wide { display: block; width: 100%; height: auto; margin: 48px auto 0; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 24px 60px #0009; }
+img.panel { max-width: 360px; } img.wide { max-width: 680px; margin-top: 28px; }
+.get { display: inline-block; margin: 12px 0; padding: 13px 24px; background: var(--text); color: var(--soil); border: 1px solid var(--text); border-radius: 6px; text-decoration: none; font-weight: 600; }
+.get:hover { background: #fff; color: var(--soil); }
+.get.quiet { background: var(--soil); color: var(--text); border-color: var(--faint); }
+.get.quiet:hover { border-color: var(--text); }
+.buy { display: grid; grid-template-columns: repeat(2, 220px); justify-content: center; gap: 0 16px; margin-bottom: 14px; }
+.buy .get { display: block; white-space: nowrap; }
+.buy span { display: block; margin-top: -4px; color: var(--faint); font-size: 15px; }
+.small, footer { color: var(--faint); font-size: 15px; }
+section { margin-top: 88px; }
+section::before { content: ""; display: block; width: 9px; height: 9px; margin: 0 auto 40px; background: var(--blood); transform: rotate(45deg); box-shadow: 18px -18px 0 -2px var(--line), -18px 18px 0 -2px var(--line); }
+.prices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 32px; }
+.prices > div { border: 1px solid var(--line); border-radius: 10px; padding: 26px 24px; display: flex; flex-direction: column; align-items: center; }
 .prices > .best { background: var(--slab); border-color: var(--faint); }
 .prices h3 { margin: 0; font-size: 18px; } .prices p { font-size: 16px; }
-.cost { font: 34px "New York", ui-serif, Georgia, serif; margin: 6px 0 10px; }
-.prices .get { text-align: center; margin: auto 0 0; }
+.cost { font-size: 32px; margin: 8px 0 12px; }
+.prices .get { width: 100%; margin: auto 0 0; }
 .prices .small { margin: 12px 0 0; font-size: 15px; }
-.small, footer { color: var(--faint); font-size: 15px; }
-section { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 40px; }
-dl { display: grid; grid-template-columns: 1fr 1fr; gap: 28px 48px; margin: 0; }
-dt { font-weight: 600; } dd { margin: 4px 0 0; color: var(--faint); }
-footer { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 24px; }
-@media (max-width: 800px) { .top, dl, .prices { grid-template-columns: 1fr; } .top { gap: 40px; } main { padding-top: 40px; } .name { margin-bottom: 32px; } }
+.prices .paid { margin: 12px 0 0; }
+dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px 40px; margin: 32px 0 0; }
+dt { font-weight: 600; } dd { margin: 4px 0 0; color: var(--faint); font-size: 16px; text-wrap: balance; }
+footer { border-top: 1px solid var(--line); margin-top: 88px; padding-top: 24px; }
+@media (max-width: 800px) { dl, .prices { grid-template-columns: 1fr; } .buy { grid-template-columns: repeat(2, minmax(0, 200px)); } .get { padding: 13px 10px; } section { margin-top: 64px; } }
 </style>
 </head>
 <body>
 <main>
+<nav><a href="#price">Price</a><a href="https://github.com/patrickcampb3ll/lurch">Source</a></nav>
 <div class="top">
   <div>
-    <div class="name"><img src="icon.png" alt="">Lurch<nav><a href="#price">Price</a><a href="https://github.com/patrickcampb3ll/lurch">Source</a></nav></div>
+    <div class="name"><img src="icon.png" alt="">Lurch</div>
     <h1>Security for a Mac with AI on it.</h1>
     <p>Lurch lives in your menu bar. He shows what Claude Code, Codex and Cursor do on your Mac, holds Claude Code back when it wants to send out your keys, and warns about scams before they cost you an account.</p>
     <div class="buy">

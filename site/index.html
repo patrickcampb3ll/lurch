@@ -29,9 +29,12 @@ img.panel { width: 100%; max-width: 330px; height: auto; display: block; border:
 img.wide { width: 100%; max-width: 620px; height: auto; display: block; margin-top: 28px; border: 1px solid var(--line); border-radius: 10px; }
 .get { display: inline-block; margin: 12px 0; padding: 12px 22px; background: var(--text); color: var(--soil); border-radius: 6px; text-decoration: none; font-weight: 600; }
 .get.quiet { background: none; color: var(--text); border: 1px solid var(--faint); }
-.buy { display: flex; flex-wrap: wrap; gap: 0 12px; }
+.buy { display: flex; flex-wrap: wrap; gap: 0 14px; margin-bottom: 14px; }
+.buy span { display: block; margin-top: -4px; text-align: center; color: var(--faint); font-size: 15px; }
+.buy .get { min-width: 150px; text-align: center; }
+.prices .paid { margin: 12px 0 0; }
 .name nav { margin-left: auto; display: flex; gap: 20px; font: 15px -apple-system, sans-serif; letter-spacing: 0; color: var(--faint); }
-.prices { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+.prices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
 .prices > div { border: 1px solid var(--line); border-radius: 10px; padding: 24px; display: flex; flex-direction: column; }
 .prices > .best { background: var(--slab); border-color: var(--faint); }
 .prices h3 { margin: 0; font-size: 18px; } .prices p { font-size: 16px; }
@@ -54,9 +57,11 @@ footer { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 24px;
     <h1>Your AI has hands. He watches them.</h1>
     <p>Claude Code, Codex and Cursor run programs on your Mac while you look away. Lurch stands in the menu bar and sees what they ran, which of your secrets they went near, and where they connected. When something is wrong, he rings.</p>
     <div class="buy">
-      <a class="get pay" href="https://paypal.me/patrickcampb3ll/19USD" target="_blank" rel="noopener">Download for $19</a>
+      <div><a class="get pay" href="https://paypal.me/patrickcampb3ll/19USD" target="_blank" rel="noopener">Sice it</a><span>Pay $19</span></div>
+      <div><a class="get quiet" href="https://github.com/patrickcampb3ll/lurch/releases/latest/download/Lurch.dmg">I’m a brokey, moe</a><span>$0, no hard feelings</span></div>
     </div>
-    <p class="small">One payment, yours to keep. This is a beta, for macOS 13 or later, Apple silicon and Intel. Notarized by Apple.</p>
+    <p class="paid" hidden>PayPal is open in the other tab. All paid up? <a href="https://github.com/patrickcampb3ll/lurch/releases/latest/download/Lurch.dmg">Let him in</a>.</p>
+    <p class="small">A social experiment: the same app either way. This is a beta, for macOS 13 or later, Apple silicon and Intel. Notarized by Apple.</p>
   </div>
   <img class="panel" src="alert.png" width="330" alt="Lurch's panel with a warning that Codex is reaching for your SSH keys">
 </div>
@@ -70,7 +75,8 @@ footer { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 24px;
 <section id="price">
   <h2>His wages</h2>
   <div class="prices">
-    <div class="best"><h3>For your Mac</h3><div class="cost">$19 once</div><p>All of Lurch. No account, no subscription.</p><a class="get pay" href="https://paypal.me/patrickcampb3ll/19USD" target="_blank" rel="noopener">Download for $19</a><p class="small">PayPal opens, and your download starts.</p></div>
+    <div><h3>Brokey</h3><div class="cost">$0</div><p>All of Lurch. He won’t say a word about it.</p><a class="get quiet" href="https://github.com/patrickcampb3ll/lurch/releases/latest/download/Lurch.dmg">I’m a brokey, moe</a></div>
+    <div class="best"><h3>Siced</h3><div class="cost">$19 once</div><p>The very same Lurch, and he respects you more.</p><a class="get pay" href="https://paypal.me/patrickcampb3ll/19USD" target="_blank" rel="noopener">Sice it</a><p class="paid" hidden>PayPal is open in the other tab. All paid up? <a href="https://github.com/patrickcampb3ll/lurch/releases/latest/download/Lurch.dmg">Let him in</a>.</p></div>
     <div><h3>For teams, planned</h3><div class="cost">$8 a month</div><p>For each Mac. One page with the alerts from all of them. It isn’t built yet. Three companies will shape it.</p><a class="get quiet" href="https://github.com/patrickcampb3ll/lurch/issues/new?title=Lurch%20for%20Teams%3A%20I%27m%20interested&amp;body=How%20many%20Macs%3A%0AWhich%20AI%20agents%3A%0AWhat%20you%20need%20to%20see%3A%0A%0A%28This%20is%20public.%20Leave%20out%20anything%20private.%29" target="_blank" rel="noopener">Ask for a place</a><p class="small">Opens a public post on GitHub.</p></div>
   </div>
   <p class="small" style="margin-top:20px">You pay on PayPal’s own page. This site never sees your card.</p>
@@ -106,14 +112,16 @@ footer { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 24px;
 <section>
   <h2>Let him in</h2>
   <div class="buy">
-      <a class="get pay" href="https://paypal.me/patrickcampb3ll/19USD" target="_blank" rel="noopener">Download for $19</a>
+      <div><a class="get pay" href="https://paypal.me/patrickcampb3ll/19USD" target="_blank" rel="noopener">Sice it</a><span>Pay $19</span></div>
+      <div><a class="get quiet" href="https://github.com/patrickcampb3ll/lurch/releases/latest/download/Lurch.dmg">I’m a brokey, moe</a><span>$0, no hard feelings</span></div>
     </div>
+    <p class="paid" hidden>PayPal is open in the other tab. All paid up? <a href="https://github.com/patrickcampb3ll/lurch/releases/latest/download/Lurch.dmg">Let him in</a>.</p>
 </section>
 <footer>Lurch 0.9 · <a href="https://github.com/patrickcampb3ll/lurch/issues">Report a problem</a></footer>
 </main>
 <script>
-// Paying opens PayPal in a new tab, and the download starts in this one.
-for (const a of document.querySelectorAll(".pay")) a.addEventListener("click", () => setTimeout(() => location.href = "https://github.com/patrickcampb3ll/lurch/releases/latest/download/Lurch.dmg", 400));
+// Paying opens PayPal in a new tab. This page can't see whether it was paid, so it asks.
+for (const a of document.querySelectorAll(".pay")) a.addEventListener("click", () => document.querySelectorAll(".paid").forEach(p => p.hidden = false));
 </script>
 </body>
 </html>

@@ -15,10 +15,11 @@ final class Chronicle: ObservableObject {
         timeline.tidy(now: Date())
     }
 
-    func add(_ deeds: [Deed]) {
-        guard !deeds.isEmpty else { return }
+    func add(_ deeds: [Deed], _ reached: [(site: String, by: Deed)]) {
         var t = timeline
         deeds.forEach { t.add($0) }
+        reached.forEach { t.reach($0.site, by: $0.by) }
+        guard t != timeline else { return }
         t.tidy(now: Date())
         timeline = t
         isSaved = false
@@ -65,7 +66,7 @@ struct TimelineView: View {
     private var shown: [Deed] {
         chronicle.timeline.deeds.reversed().filter { d in
             (agent.isEmpty || d.agent == agent) && (!onlyWhatMatters || d.matters)
-                && (search.isEmpty || ([d.title, d.folder, d.agent, d.secret ?? "", d.alert ?? ""] + d.sites).contains { $0.localizedCaseInsensitiveContains(search) })
+                && (search.isEmpty || ([d.title, d.folder, d.agent, d.secret ?? "", d.alert ?? ""] + d.sites + (d.reached ?? [])).contains { $0.localizedCaseInsensitiveContains(search) })
         }
     }
 
@@ -117,11 +118,12 @@ struct DeedRow: View {
     let deed: Deed
 
     private var icon: String {
-        deed.secret != nil ? "key.fill" : deed.alert != nil ? "exclamationmark.triangle.fill" : deed.sites.isEmpty ? "terminal" : "network"
+        deed.secret != nil ? "key.fill" : deed.alert != nil ? "exclamationmark.triangle.fill" : !deed.matters && deed.reached == nil ? "terminal" : "network"
     }
     private var note: String? {
         let parts = [deed.secret.map { "Went near \($0)." }, deed.alert.map { "Lurch said: \($0)." },
-                     deed.sites.isEmpty ? nil : "Pointed at \(deed.sites.joined(separator: ", "))."].compactMap { $0 }
+                     deed.sites.isEmpty ? nil : "Pointed at \(deed.sites.joined(separator: ", ")).",
+                     deed.reached.map { "Connected to \($0.prefix(4).joined(separator: ", "))\($0.count > 4 ? " and \($0.count - 4) more" : "")." }].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " ")
     }
 

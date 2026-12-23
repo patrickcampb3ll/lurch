@@ -27,6 +27,7 @@ Every second Lurch looks at what has started, who signed it, and what started it
 Agents such as Claude Code, Codex, Cursor and Gemini run programs on your Mac with your permissions, and a web page or file they read can trick them. The panel shows which are here and what they started. Lurch tells you when:
 
 - **a program an agent started goes for your secrets**: SSH keys, cloud keys, the keychain, or the passwords and sign-ins saved in Chrome.
+- **it went near a secret, and a program it started then contacts a new place** within ten minutes. That is what a theft looks like.
 - **an agent is given a new tool**, or one is changed, including commands it runs by itself. Malware can hide there, because the agent will run it for you.
 
 He sees what an agent starts, not what it reads or thinks by itself. macOS tells him the moment an agent starts something, so he sees nearly everything, even programs that last a few milliseconds. On a very busy Mac one can still slip past.
@@ -37,7 +38,7 @@ Choose **What Your Agents Did** in the gear menu for a timeline of every program
 
 ![The timeline](docs/images/timeline.png)
 
-Commands are never written down, because they can hold passwords. He keeps the program's name, a word such as `commit` or the name of a script, and the site's name without the rest of the address. Sites are read from commands such as `curl`, `git` and `ssh`; what an agent or a script fetches by itself doesn't show.
+Commands are never written down, because they can hold passwords. He keeps the program's name, a word such as `commit` or the name of a script, and the site's name without the rest of the address. Sites are read from commands such as `curl`, `git` and `ssh`. For everything else he notes the addresses a program was connected to. A connection that lasts a few milliseconds can be missed, and so can a theft through a place the agent already uses, such as GitHub.
 
 ## An agent in charge
 
@@ -119,7 +120,7 @@ To remove it, turn off **Open at Login** in the gear menu, quit, and drag the ap
 
 Lurch sends nothing about you or your Mac. Once a day, and when you join a network, he downloads public lists that are the same for everyone, from Google (Chrome versions), Apple (macOS versions), CISA (flaws under attack) and GitHub (the newest Lurch). Like any website, they see your internet address. **Look Up Updates Online** in the gear menu turns this off, and with it the update and signed-again checks.
 
-His history stays on your Mac for 90 days and holds program names, numbers and what kind of alert it was, never tab titles, addresses or what a program was told to do. The timeline of your agents is kept for a week, and **Clear** empties it. What you allowed is kept with the program's location. Before a Chrome restart he keeps one spare copy of Chrome's own session files, which do contain your tabs, in the same folder. The previous copy goes to the Trash.
+His history stays on your Mac for 90 days and holds program names, numbers and what kind of alert it was, never tab titles, addresses or what a program was told to do. The timeline of your agents is kept for a week, and **Clear** empties it. The places each agent has been are kept for 30 days. What you allowed is kept with the program's location. Before a Chrome restart he keeps one spare copy of Chrome's own session files, which do contain your tabs, in the same folder. The previous copy goes to the Trash.
 
 He also reads the settings files of those agents, to see their tools. He keeps the name of each tool and of the program it runs, and a fingerprint to notice changes, never the keys that may be in there.
 

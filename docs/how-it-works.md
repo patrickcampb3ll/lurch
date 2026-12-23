@@ -22,6 +22,8 @@ Blocking programs before they run needs Apple's Endpoint Security permission, wh
 
 `Timeline.swift` decides what may be written down about a program, and its tests check that nothing else is. The same thing again within a minute becomes one line with a count. The file, `timeline.json`, can only be read by the user, and keeps at most 5000 lines; those with a secret, a site or an alert stay longest.
 
+`Contacts.swift` remembers where each agent has been, for 30 days. An alert needs all of these: the same running agent went near a secret in the last ten minutes, a program it started (not the agent itself, which always talks to its maker) reaches a place, and that agent has never been there. Neighbouring addresses count as one place. `Sentry.connections` reads the open connections of agents' programs once a second, and twice in the first third of a second.
+
 Tools (MCP servers) and hooks are read from the settings files of Claude, Claude Code, Codex, Cursor and Gemini. Those present at the first look count as known.
 
 ## The admin agent

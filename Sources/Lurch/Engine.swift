@@ -117,7 +117,7 @@ final class Engine: ObservableObject {
             self?.queue.async { self?.post(issue, kind: "security", detail: f.title, news: news) }
         }
         auditor.start()
-        sentry.onDeeds = { [weak self] in self?.chronicle.add($0) }
+        sentry.onDeeds = { [weak self] in self?.chronicle.add($0, $1) }
         sentry.onMeddling = { [weak self] in self?.meddled() }
         auditor.onMeddling = { [weak self] in self?.meddled() }
         Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in

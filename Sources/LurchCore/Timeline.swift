@@ -12,9 +12,17 @@ public struct Deed: Codable, Equatable {
     public var sites: [String] = [] // names of computers in the command, without the rest of the address
     public var secret: String?      // "your SSH keys"
     public var alert: String?
+    public var reached: [String]?   // addresses it was really connected to
 
-    public var matters: Bool { secret != nil || alert != nil || !sites.isEmpty }
+    static let itself = "by itself"
+    /// An agent's own connections are normal: it lives elsewhere.
+    public var matters: Bool { secret != nil || alert != nil || !sites.isEmpty || (reached != nil && program != Deed.itself) }
     public var title: String { [program, verb].compactMap { $0 }.joined(separator: " ") }
+
+    /// For what an agent does without starting a program.
+    public init(itself agent: String, folder: String, now: Date) {
+        (at, last, self.agent, self.folder, program) = (now, now, agent, folder, Deed.itself)
+    }
 
     static let tools: Set<String> = ["git", "npm", "npx", "pnpm", "yarn", "bun", "brew", "docker", "gh", "gcloud", "aws", "swift", "xcrun", "cargo",
                                      "go", "pip", "pip3", "uv", "kubectl", "security", "launchctl", "defaults", "make", "firebase", "terraform"]
@@ -74,7 +82,7 @@ public struct Timeline: Codable, Equatable {
     public mutating func add(_ d: Deed) {
         for i in deeds.indices.suffix(20).reversed() {
             var same = deeds[i]
-            (same.at, same.last, same.count) = (d.at, d.last, d.count)
+            (same.at, same.last, same.count, same.reached) = (d.at, d.last, d.count, d.reached)
             if same == d, d.at.timeIntervalSince(deeds[i].last) < 60 {
                 deeds[i].count += d.count
                 deeds[i].last = d.last
@@ -82,6 +90,23 @@ public struct Timeline: Codable, Equatable {
             }
         }
         deeds.append(d)
+    }
+
+    /// `d` was seen connected to `site`: noted on its line.
+    public mutating func reach(_ site: String, by d: Deed) {
+        let i = deeds.indices.suffix(300).last {
+            let o = deeds[$0]
+            return o.agent == d.agent && o.folder == d.folder && o.program == d.program && o.verb == d.verb && d.last.timeIntervalSince(o.last) < 600
+        }
+        guard let i else {
+            var new = d
+            new.reached = [site]
+            deeds.append(new)
+            return
+        }
+        var r = deeds[i].reached ?? []
+        if !r.contains(site), r.count < 20 { r.append(site) }
+        deeds[i].reached = r
     }
 
     public mutating func tidy(now: Date) {

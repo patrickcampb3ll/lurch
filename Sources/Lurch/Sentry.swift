@@ -21,12 +21,16 @@ final class Sentry {
         var program: Program
         var at: TimeInterval
         var agent: String?      // the one that started it
+        var session: String?    // the running agent it belongs to
+        var folder: String?
+        var named: [String] = []        // sites in its command: better than the addresses behind them
+        var reached: Set<String> = []
         var isAgent: String?    // the one it is itself: worked out once, it is asked for often
     }
 
     var onFinding: ((Finding, ProcID?, String) -> Void)?    // the last is the file to show
     var onGone: ((String) -> Void)?
-    var onDeeds: (([Deed]) -> Void)?
+    var onDeeds: (([Deed], [(site: String, by: Deed)]) -> Void)?
     var onMeddling: (() -> Void)?       // something else wrote in his files
     var onSummary: ((Summary) -> Void)?
 
@@ -37,12 +41,17 @@ final class Sentry {
     private var seen: [Int32: Seen] = [:]
     private var makers: [String: (stamp: String, maker: Maker, team: String?)] = [:]
     private var reported: Set<String> = []
+    private var workChanged = false
     private var startupIssues: [String: (item: StartupItem, key: String)] = [:]     // by plist
     private var helpers: Set<String> = []
     private var work: [String: [String: Int]] = [:]      // by agent, then program
     private var toolIssues: [String: AgentTool] = [:]    // by key
     private var toolFiles: [String: (at: Date?, tools: [AgentTool])] = [:]
     private let shadow = Shadow()
+    private var contacts = Contacts()
+    private let contactsFile: KeptFile
+    private var savedContacts = Contacts()
+    private var reached: [(site: String, by: Deed)] = []
     private var deeds: [Deed] = []      // handed over once a second
     private var timer: DispatchSourceTimer?
     private var ticks = 0
@@ -50,6 +59,8 @@ final class Sentry {
 
     init(folder: URL) {
         file = KeptFile(folder.appendingPathComponent("guard.json"))
+        contactsFile = KeptFile(folder.appendingPathComponent("contacts.json"))
+        if let d = contactsFile.read(), let c = try? JSONDecoder().decode(Contacts.self, from: d) { (contacts, savedContacts) = (c, c) }
         state = file.read().flatMap { try? JSONDecoder().decode(State.self, from: $0) } ?? State()
     }
 
@@ -147,20 +158,28 @@ final class Sentry {
             var program = Program(id: p.id, ppid: p.ppid, group: p.group, path: path,
                                   arguments: Self.arguments(p.id.pid), maker: maker, team: team)
             if p.ppid > 1 { program.isPiped = Self.readsFromPipe(p.id.pid) }
-            seen[p.id.pid] = Seen(program: program, at: seen[p.id.pid]?.at ?? now, agent: seen[p.id.pid]?.agent, isAgent: Agents.name(of: program))
+            seen[p.id.pid] = Seen(program: program, at: seen[p.id.pid]?.at ?? now, agent: seen[p.id.pid]?.agent, session: seen[p.id.pid]?.session, isAgent: Agents.name(of: program))
             fresh.append(program)
         }
         judge(fresh, now)
         shadow.follow(seen.filter { $0.value.isAgent != nil || $0.value.agent != nil }.map(\.key))
-        if !deeds.isEmpty {
-            let d = deeds
-            deeds = []
-            DispatchQueue.main.async { self.onDeeds?(d) }
+        for (pid, s) in seen where s.isAgent != nil || s.agent != nil { lookAtConnections(pid) }
+        if !deeds.isEmpty || !reached.isEmpty {
+            let (d, r) = (deeds, reached)
+            (deeds, reached) = ([], [])
+            DispatchQueue.main.async { self.onDeeds?(d, r) }
+        }
+        if ticks % 60 == 59 {
+            contacts.tidy(now: Date())
+            if contacts != savedContacts, let d = try? JSONEncoder().encode(contacts) { contactsFile.write(d); savedContacts = contacts }
         }
         if ticks % 10 == 0 { lookAtStartup() }
         if ticks % 10 == 5 { lookAtTools() }
-        if ticks % 5 == 4, file.putBack() { DispatchQueue.main.async { self.onMeddling?() } }
+        if ticks % 5 == 4, file.putBack() || contactsFile.putBack() { DispatchQueue.main.async { self.onMeddling?() } }
         ticks += 1
+        // Nothing came or went: the summary is the same.
+        if fresh.isEmpty, seen.count == summary.running, !workChanged { return }
+        workChanged = false
         let odd = Set(seen.values.filter { $0.program.maker == .unverified || $0.program.maker == .tampered }.map(\.program.path)).sorted()
         let here = Set(seen.values.compactMap(\.isAgent))
         let agents = here.union(work.keys).sorted().map { a -> Summary.Agent in
@@ -183,9 +202,10 @@ final class Sentry {
     private func judge(_ fresh: [Program], _ now: TimeInterval, folder: String? = nil) {
         for p in fresh {
             // Remembered from the first sight: whoever started it may end before it does.
-            if let a = seen[p.id.pid]?.agent ?? agent(above: p) {
-                if seen[p.id.pid]?.agent == nil, seen[p.id.pid]?.isAgent == nil { work[a, default: [:]][p.name, default: 0] += 1 }
+            if let (a, session) = seen[p.id.pid].flatMap({ s in s.agent.flatMap { a in s.session.map { (a, $0) } } }) ?? agent(above: p) {
+                if seen[p.id.pid]?.agent == nil, seen[p.id.pid]?.isAgent == nil { work[a, default: [:]][p.name, default: 0] += 1; workChanged = true }
                 seen[p.id.pid]?.agent = a
+                seen[p.id.pid]?.session = session
             }
         }
         for p in fresh {
@@ -194,7 +214,14 @@ final class Sentry {
             if let agent, let f = Agents.check(p, agent: agent, home: agentHome) { report(f, p.id, p.path, agent) }
             let group = seen.values.filter { $0.program.group == p.group && now - $0.at < 10 }.map(\.program)
             defer {
-                if let agent, let d = Deed(p, agent: agent, folder: folder ?? Self.folder(p.id.pid), alert: alert, home: agentHome, now: Date()) { deeds.append(d) }
+                if let agent, let d = Deed(p, agent: agent, folder: folder ?? Self.folder(p.id.pid), alert: alert, home: agentHome, now: Date()) {
+                    deeds.append(d)
+                    seen[p.id.pid]?.folder = d.folder
+                    seen[p.id.pid]?.named = d.sites
+                    // First where it went, then what it touched: one program that does both has its own alert.
+                    for site in d.sites { went(to: site, p, agent, byItself: false) }
+                    if let what = d.secret, let session = seen[p.id.pid]?.session { contacts.touched(what, session: session, now: Date()) }
+                }
             }
             for f in Rules.check(p, parent: seen[p.ppid]?.program, group: group, helpers: helpers, home: home) {
                 alert = alert ?? f.title
@@ -212,8 +239,10 @@ final class Sentry {
         var program = Program(id: s.id, ppid: s.ppid, group: s.group, path: s.path, arguments: s.arguments, maker: maker, team: team)
         program.isPiped = s.isPiped
         let old = seen[s.id.pid].flatMap { $0.program.id == s.id ? $0 : nil }
-        seen[s.id.pid] = Seen(program: program, at: old?.at ?? now, agent: old?.agent, isAgent: Agents.name(of: program))
+        seen[s.id.pid] = Seen(program: program, at: old?.at ?? now, agent: old?.agent, session: old?.session, folder: s.folder, isAgent: Agents.name(of: program))
         judge([program], now, folder: s.folder)
+        guard seen[s.id.pid]?.agent != nil, seen[s.id.pid]?.named.isEmpty == true, !Rules.isShell(program) else { return }
+        for wait in [0.05, 0.3] { queue.asyncAfter(deadline: .now() + wait) { [weak self] in self?.lookAtConnections(s.id.pid) } }
     }
 
     private func report(_ f: Finding, _ id: ProcID?, _ show: String, _ agent: String? = nil) {
@@ -248,10 +277,11 @@ final class Sentry {
     /// Tests use a made-up home folder.
     private var agentHome: String { UserDefaults.standard.string(forKey: "agentHome") ?? home }
 
-    private func agent(above p: Program) -> String? {
+    private func agent(above p: Program) -> (String, String)? {
         var next = seen[p.ppid], steps = 0
         while let s = next, steps < 30 {
-            if let a = s.isAgent ?? s.agent { return a }
+            if let a = s.isAgent { return (a, s.program.id.key) }
+            if let a = s.agent, let session = s.session { return (a, session) }
             next = seen[s.program.ppid]
             steps += 1
         }
@@ -296,6 +326,53 @@ final class Sentry {
             toolFiles[path] = (at, tools)
             return tools
         }
+    }
+
+    private func went(to site: String, _ p: Program, _ agent: String, byItself: Bool) {
+        guard let session = byItself ? p.id.key : seen[p.id.pid]?.session,
+              let t = contacts.reached(site, agent: agent, session: session, byItself: byItself, now: Date()) else { return }
+        report(Contacts.theft(p, agent: agent, what: t.what, seconds: t.seconds, site: site), p.id, p.path, agent)
+    }
+
+    private func lookAtConnections(_ pid: Int32) {
+        guard let s = seen[pid], s.named.isEmpty, let agent = s.isAgent ?? s.agent else { return }
+        for site in Self.connections(pid) where !s.reached.contains(site) && !Contacts.isHere(site) {
+            seen[pid]?.reached.insert(site)
+            let itself = s.isAgent != nil, folder = s.folder ?? Self.folder(pid)
+            seen[pid]?.folder = folder
+            if itself { reached.append((site, Deed(itself: agent, folder: folder, now: Date()))) }
+            else if let d = Deed(s.program, agent: agent, folder: folder, home: agentHome, now: Date()) { reached.append((site, d)) }
+            went(to: site, s.program, agent, byItself: itself)
+        }
+    }
+
+    /// The computers a program is connected to, or trying to reach.
+    static func connections(_ pid: Int32) -> Set<String> {
+        let one = MemoryLayout<proc_fdinfo>.stride
+        let size = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, nil, 0)
+        guard size > 0 else { return [] }
+        var files = [proc_fdinfo](repeating: proc_fdinfo(), count: Int(size) / one)
+        let got = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, &files, Int32(files.count * one))
+        var found: Set<String> = []
+        for f in files.prefix(max(0, Int(got)) / one) where f.proc_fdtype == UInt32(PROX_FDTYPE_SOCKET) {
+            var s = socket_fdinfo()
+            guard proc_pidfdinfo(pid, f.proc_fd, PROC_PIDFDSOCKETINFO, &s, Int32(MemoryLayout<socket_fdinfo>.size)) > 0 else { continue }
+            var i = in_sockinfo()
+            if s.psi.soi_kind == Int32(SOCKINFO_TCP) {
+                guard s.psi.soi_proto.pri_tcp.tcpsi_state >= 2 else { continue }        // 0 closed, 1 listening
+                i = s.psi.soi_proto.pri_tcp.tcpsi_ini
+            } else if s.psi.soi_kind == Int32(SOCKINFO_IN) { i = s.psi.soi_proto.pri_in } else { continue }
+            let port = Int(UInt16(bigEndian: UInt16(truncatingIfNeeded: i.insi_fport)))
+            guard port != 0, port != 53 else { continue }
+            var text = [CChar](repeating: 0, count: Int(INET6_ADDRSTRLEN))
+            let isSix = i.insi_vflag & UInt8(INI_IPV4) == 0
+            if isSix { inet_ntop(AF_INET6, &i.insi_faddr.ina_6, &text, socklen_t(text.count)) }
+            else { inet_ntop(AF_INET, &i.insi_faddr.ina_46.i46a_addr4, &text, socklen_t(text.count)) }
+            let address = String(cString: text).replacingOccurrences(of: "::ffff:", with: "")
+            guard !address.isEmpty, address != "0.0.0.0", address != "::" else { continue }
+            found.insert([80, 443].contains(port) ? address : isSix ? "[\(address)]:\(port)" : "\(address):\(port)")
+        }
+        return found
     }
 
     static func startupItems() -> [String: StartupItem] {

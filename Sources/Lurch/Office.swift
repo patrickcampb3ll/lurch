@@ -105,7 +105,7 @@ final class Office: ObservableObject {
             let time = ISO8601DateFormatter()
             return ["timeline": deeds.filter { words.count < 2 || $0.agent == words[1] }.suffix(100).map { d -> [String: Any] in
                 ["at": time.string(from: d.last), "agent": d.agent, "folder": d.folder, "did": d.title, "times": d.count,
-                 "sites": d.sites, "secret": d.secret ?? "", "alert": d.alert ?? ""]
+                 "sites": d.sites, "connectedTo": d.reached ?? [], "secret": d.secret ?? "", "alert": d.alert ?? ""]
             }]
         case "log":
             return ["log": entries.suffix(20).map { ["who": $0.who, "action": $0.action, "about": $0.about, "why": $0.why, "outcome": $0.outcome] }, "logIsIntact": logIsIntact]

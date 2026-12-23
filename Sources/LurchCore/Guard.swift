@@ -32,13 +32,13 @@ public struct Program: Equatable {
 public struct Finding: Equatable {
     public enum Kind: String, Codable {
         case tampered, impostor, oddPlace, browserLaunch, passwordTrap, passwordTheft, downloadAndRun, startup
-        case agentSecrets, agentTool, memory
+        case agentSecrets, agentTool, agentTheft, memory
         case intercepted, certificate, proxy, router, dns, hosts, extensions, update, protection
 
         /// About one program, and not about how the Mac is set up.
         public var isAboutAProgram: Bool {
             [.tampered, .impostor, .oddPlace, .browserLaunch, .passwordTrap, .passwordTheft, .downloadAndRun, .startup,
-             .agentSecrets, .agentTool].contains(self)
+             .agentSecrets, .agentTool, .agentTheft].contains(self)
         }
         public var isAboutTheNetwork: Bool { [.intercepted, .certificate, .proxy, .router, .dns, .hosts].contains(self) }
     }
@@ -72,6 +72,7 @@ public enum Rules {
         "coreaudiod", "mds", "mdworker", "securityd", "trustd", "syspolicyd", "cfprefsd", "Finder", "Dock", "ControlCenter",
         "SecurityAgent", "XProtect", "XprotectService", "sysmond", "distnoted", "kernel_task", "configd", "locationd"]
 
+    public static func isShell(_ p: Program) -> Bool { shells.contains(p.name) }
     static func isBrowser(_ p: Program) -> Bool { p.path.contains("/Google Chrome.app/") }
 
     /// Folders where downloads and throwaway files live, and installed programs do not.

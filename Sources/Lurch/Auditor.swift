@@ -182,8 +182,20 @@ final class Auditor: NSObject, URLSessionDelegate {
             guard words.count > 1, !["127.", "0.0.0.0", "::", "fe80:", "255."].contains(where: { words[0].hasPrefix($0) }) else { continue }
             n.hosts.append(words.joined(separator: " "))
         }
-        n.certificates = extraAuthorities()
+        n.certificates = authorities.get(Self.extraAuthorities)
         return n
+    }
+
+    /// Reading the keychain is the dearest look, so it is done once a minute.
+    private static let authorities = Minute<[String]>()
+    private final class Minute<T> {
+        private var last: (at: Date, value: T)?
+        func get(_ f: () -> T) -> T {
+            if let l = last, Date().timeIntervalSince(l.at) < 60 { return l.value }
+            let v = f()
+            last = (Date(), v)
+            return v
+        }
     }
 
     private static func extraAuthorities() -> [String] {

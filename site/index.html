@@ -50,7 +50,7 @@ footer { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 24px;
   <h2>Your AI has hands now</h2>
   <p>Claude Code, Codex, Cursor and Gemini don’t only talk. They run programs, on your Mac, with your permissions, and one poisoned web page can whisper new orders to them.</p>
   <p>Lurch walks in their shadow. Each program they start he sees at once, even the ones that live and die within a few milliseconds. If one reaches for your SSH keys, your cloud keys or the passwords in Chrome, he tells you which agent it was. If someone slips it a new tool in the night, he tells you that too.</p>
-  <p>And he remembers. Ask him what they did while you were gone, and he turns back the pages: each program, each secret they went near, each site their commands named. The commands themselves he burns, for they can hold your passwords.</p>
+  <p>And he remembers. Ask him what they did while you were gone, and he turns back the pages: each program, each secret they went near, each site their commands named. If one touches a secret and then slips off to a place it has never been, he rings for you at once. The commands themselves he burns, for they can hold your passwords.</p>
   <img class="wide" src="timeline.png" width="620" loading="lazy" alt="A timeline in which Codex clones a repository, runs something unsaved, goes near the SSH keys and then contacts another site">
 </section>
 <section>
@@ -86,7 +86,7 @@ footer { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 24px;
   <a class="get quiet" id="pay-link" rel="noopener">Pay what you like</a>
   <p class="small">You pay on PayPal’s own page. This site never sees your card.</p>
 </section>
-<footer>Lurch 0.8 · <a href="https://github.com/patrickcampb3ll/lurch/issues">Report a problem</a></footer>
+<footer>Lurch 0.9 · <a href="https://github.com/patrickcampb3ll/lurch/issues">Report a problem</a></footer>
 </main>
 <script>
 // Where the disk image is. While it is empty the page says that he is not out yet.
@@ -97,7 +97,7 @@ if (download) {
   document.getElementById("soon").hidden = true;
 }
 // The PayPal link, such as https://paypal.me/name. While it is empty the section above stays hidden.
-const pay = "";
+const pay = "https://paypal.me/patrickcampb3ll";
 if (/^https:\/\/(www\.)?paypal\.(me\/|com\/(paypalme|ncp\/payment)\/)[A-Za-z0-9]+$/.test(pay)) {
   document.getElementById("pay-link").href = pay;
   document.getElementById("pay").hidden = false;

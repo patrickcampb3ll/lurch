@@ -1,5 +1,11 @@
 # Changes
 
+## 0.9
+
+- Warns when an agent goes near a secret and a program it started then contacts a place that agent has never been: the shape of a theft.
+- The timeline shows the addresses agents and their programs were really connected to.
+- Does less repeated work when nothing changes.
+
 ## 0.8
 
 - What Your Agents Did: a timeline of the programs each AI agent ran, the secrets it went near, the sites its commands named, and what Lurch said about it. Kept on this Mac for a week, without the commands themselves.

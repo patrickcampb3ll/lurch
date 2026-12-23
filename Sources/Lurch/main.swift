@@ -55,8 +55,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     private static let buttonSets: [[Action]] = [
         [.restartChrome, .stopTab, .ignore], [.stopTab, .ignore], [.restartChrome, .ignore],
-        [.fullSpeed, .stopTab], [.ignore],
+        [.ignore],
         [.stopIt, .allow, .showInFinder], [.showInFinder, .allow],
+        [.allow], [.allow, .showMe], [.ignore, .showMe],
         [.activityMonitor, .quitApp, .ignore], [.activityMonitor, .ignore],
     ]
     private static func category(_ a: [Action]) -> String { a.map(\.rawValue).sorted().joined(separator: "|") }

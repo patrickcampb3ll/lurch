@@ -22,6 +22,25 @@ Every second Lurch looks at what has started, who signed it, and what started it
 
 **What this is not:** a replacement for the protection built into macOS, so leave that on. Lurch sees a program just after it starts and can't block it beforehand. Something that is over in less than a second can slip past, and so can malware that behaves like an ordinary signed app. He doesn't look inside web pages or scan files.
 
+## Who may be listening
+
+Lurch checks how the Mac is connected every 15 seconds, and tells you when:
+
+- **a secure connection was opened and signed again** by an authority that didn't come with macOS. He looks when you join a network.
+- **an extra certificate is trusted**, or your web traffic goes through a **proxy**.
+- **another device answers as your router** while you stay connected.
+- your **DNS** servers or the **hosts file** change, which can lead you to fake sites.
+
+Work networks, VPNs and ad blockers do some of these on purpose; choose **Allow** for those. An attack with a certificate your Mac doesn't trust is stopped by the browser itself, so he doesn't report it.
+
+## Chrome extensions
+
+He tells you when a new extension can read every page, when one gains powers after an update, and when one didn't come from the Chrome Web Store. He judges what an extension is allowed to do, not what it does.
+
+## Missing updates
+
+Once a day he compares your Chrome and macOS with the newest versions, and with the public list of flaws that attackers are using. Nobody can warn about a flaw that is still unknown, but being up to date the day a fix comes out closes most of the gap. He also tells you when Gatekeeper, System Integrity Protection or automatic security updates are off.
+
 ## What wears the Mac out
 
 - **Busy:** a process that averages half a processor core for three minutes.
@@ -40,9 +59,8 @@ Unsaved typing in a web page is lost when its tab is stopped or Chrome restarts.
 
 ## On his own
 
-Turn on **Look After Chrome on His Own** in the gear menu (it is off at first) and he will, without asking:
+Turn on **Look After Chrome While I'm Away** in the gear menu (it is off at first) and he will, without asking:
 
-- **slow down** a busy tab while you are using another app. The tab keeps working, and **Full Speed** undoes it. Chrome already does this to most hidden tabs; for those he only tells you.
 - **stop** a tab that has been busy for ten minutes, when nobody has touched the Mac for ten minutes. At most three a day.
 - **restart Chrome** when nobody has touched the Mac for 15 minutes, and it has been open for 20 hours, or is over the memory limit and has grown by half since it settled in.
 
@@ -53,18 +71,19 @@ He leaves Chrome alone while it plays something or is in a call, and does not re
 Needs macOS 13 or later, on Apple Silicon or Intel.
 
 1. Open the `.dmg` and drag Lurch to Applications.
-2. Open it. macOS will refuse the first time, because this build is not notarized by Apple.
-3. Go to System Settings > Privacy & Security, scroll down, and choose **Open Anyway**.
-4. His face appears in the menu bar. If you can't see it, open Lurch again to show the panel; hold Command and drag the icon to move it.
-5. Allow notifications. Letting him act on his own also asks for your Downloads folder, to look for unfinished downloads.
+2. Open it.
+3. His face appears in the menu bar. If you can't see it, open Lurch again to show the panel; hold Command and drag the icon to move it.
+4. Allow notifications. Letting him act on his own also asks for your Downloads folder, to look for unfinished downloads.
 
-Or [build it yourself](docs/development.md), which avoids step 3.
+Or [build it yourself](docs/development.md).
 
 To remove it, turn off **Open at Login** in the gear menu, quit, and drag the app to the Trash. Its history is in `~/Library/Application Support/Lurch`.
 
 ## Privacy
 
-Lurch sends nothing anywhere. His history stays on your Mac for 90 days and holds program names, numbers and what kind of alert it was, never tab titles, addresses or what a program was told to do. What you allowed is kept with the program's location. Before a Chrome restart he keeps one spare copy of Chrome's own session files, which do contain your tabs, in the same folder. The previous copy goes to the Trash.
+Lurch sends nothing about you or your Mac. Once a day, and when you join a network, he downloads public lists that are the same for everyone, from Google (Chrome versions), Apple (macOS versions) and CISA (flaws under attack). Like any website, they see your internet address. **Look Up Updates Online** in the gear menu turns this off, and with it the update and signed-again checks.
+
+His history stays on your Mac for 90 days and holds program names, numbers and what kind of alert it was, never tab titles, addresses or what a program was told to do. What you allowed is kept with the program's location. Before a Chrome restart he keeps one spare copy of Chrome's own session files, which do contain your tabs, in the same folder. The previous copy goes to the Trash.
 
 ## Limits
 

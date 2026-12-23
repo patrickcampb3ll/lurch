@@ -153,20 +153,15 @@ final class CoreTests: XCTestCase {
     }
 
     func testTabPolicy() {
-        let p = TabPolicy()
-        func step(busy: Double = 200, away: Double = 0, playing: Bool = false, front: Bool = false,
-                  slowed: Bool = false, spared: Bool = false, stops: Int = 0) -> TabPolicy.Step {
-            p.step(.init(busyFor: busy, awayFor: away, chromeBusy: playing, chromeInFront: front,
-                         slowed: slowed, spared: spared, stopsToday: stops))
+        func may(busy: Double = 700, away: Double = 700, playing: Bool = false, spared: Bool = false, stops: Int = 0) -> Bool {
+            TabPolicy().mayStop(busyFor: busy, awayFor: away, chromeBusy: playing, spared: spared, stopsToday: stops)
         }
-        XCTAssertEqual(step(), .slow)
-        XCTAssertEqual(step(front: true), .nothing)                         // may be the tab in use
-        XCTAssertEqual(step(busy: 9999, slowed: true), .nothing)            // never stopped while someone is here
-        XCTAssertEqual(step(busy: 700, away: 700, slowed: true), .stop)
-        XCTAssertEqual(step(busy: 300, away: 700, front: true), .slow)
-        XCTAssertEqual(step(busy: 700, away: 700, playing: true), .nothing)
-        XCTAssertEqual(step(busy: 700, away: 700, spared: true), .nothing)
-        XCTAssertEqual(step(busy: 700, away: 700, slowed: true, stops: 3), .nothing)
+        XCTAssertTrue(may())
+        XCTAssertFalse(may(busy: 99999, away: 0))       // never while someone is here
+        XCTAssertFalse(may(busy: 300))
+        XCTAssertFalse(may(playing: true))
+        XCTAssertFalse(may(spared: true))
+        XCTAssertFalse(may(stops: 3))
     }
 
     func testMemo() {

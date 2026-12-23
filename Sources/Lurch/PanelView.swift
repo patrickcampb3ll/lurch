@@ -5,6 +5,7 @@ import SwiftUI
 struct PanelView: View {
     @ObservedObject var engine: Engine
     @AppStorage("onHisOwn") private var onHisOwn = false
+    @AppStorage("online") private var online = true
     @AppStorage("notify") private var notify = true
     @State private var atLogin = SMAppService.mainApp.status == .enabled
 
@@ -41,6 +42,11 @@ struct PanelView: View {
                 rule
                 VStack(spacing: 8) {
                     programs
+                    if Auditor.isOn {
+                        row("network", "Network", engine.audit.network)
+                        if let e = engine.audit.extensions { row("puzzlepiece.extension", "Extensions", e) }
+                        row("arrow.down.circle", "Updates", engine.audit.updates)
+                    }
                     row("cpu", "Busiest", engine.busiest.map { "\($0.name), \(Int($0.percent.rounded()))%" } ?? "Measuring…")
                     row("memorychip", "Most memory", engine.biggest.map { "\($0.name), \(Alert.gb($0.bytes))" } ?? "Measuring…")
                     row("internaldrive", "Swap", Alert.gb(engine.swap))
@@ -92,7 +98,8 @@ struct PanelView: View {
             Menu {
                 Button("Restart Chrome Now") { engine.restartChrome() }
                     .disabled(engine.working || !engine.chromeIsOpen)
-                Toggle("Look After Chrome on His Own", isOn: $onHisOwn)
+                Toggle("Look After Chrome While I'm Away", isOn: $onHisOwn)
+                Toggle("Look Up Updates Online", isOn: $online)
                 Divider()
                 Toggle("Notifications", isOn: $notify)
                 Toggle("Open at Login", isOn: $atLogin)

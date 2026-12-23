@@ -1,5 +1,13 @@
 # Changes
 
+## 0.4
+
+- Warns when someone may be reading your connections: a secure connection signed by an unknown authority, extra trusted certificates, proxies, another device answering as your router, changed DNS, and redirected websites.
+- Warns about Chrome extensions that are new and can read every page, that gain powers, or that did not come from the store.
+- Warns when Chrome or macOS is behind on updates, and says so when attackers are using new flaws in them. Also when Gatekeeper, System Integrity Protection or automatic security updates are off.
+- Lurch now goes online once a day, and when you join a network, to fetch public lists. Look Up Updates Online turns that off.
+- He no longer slows Chrome tabs down, and only acts on Chrome while you are away.
+
 ## 0.3
 
 - Watches every program that starts, and reports those that behave like malware: unknown programs in temporary folders, impostors, changed programs, shells started by Chrome or documents, fake password windows, keychain theft, code run straight from a download, and new startup items.

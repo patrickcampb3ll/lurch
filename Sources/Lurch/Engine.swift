@@ -26,6 +26,7 @@ final class Engine: ObservableObject {
     @Published private(set) var obstacle: String?
     @Published private(set) var power: BatteryWatch.Reading?
     @Published private(set) var programs = Sentry.Summary()
+    @Published private(set) var audit = Auditor.Summary()
 
     var onIssue: ((Issue) -> Void)?
     var onOver: ((String) -> Void)?
@@ -33,6 +34,7 @@ final class Engine: ObservableObject {
 
     let folder: URL
     private let sentry: Sentry
+    private let auditor: Auditor
     private let queue = DispatchQueue(label: "watch")
     private let cpu: CPUWatch
     private let memory: MemoryWatch
@@ -58,7 +60,7 @@ final class Engine: ObservableObject {
     init() {
         let d = UserDefaults.standard
         d.register(defaults: ["every": 30.0, "window": 180.0, "cpuLimit": 50.0, "appShare": 0.5,
-                              "settle": 600.0, "onHisOwn": d.bool(forKey: "dailyRestart"), "notify": true])     // dailyRestart: 0.1
+                              "settle": 600.0, "onHisOwn": d.bool(forKey: "dailyRestart"), "notify": true, "online": true])     // dailyRestart: 0.1
         var rules = CPUWatch.Rules()
         rules.every = max(1, d.double(forKey: "every"))
         rules.window = d.double(forKey: "window")
@@ -78,6 +80,7 @@ final class Engine: ObservableObject {
             ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
                 .appendingPathComponent("Lurch")
         sentry = Sentry(folder: folder)
+        auditor = Auditor(folder: folder)
         history = History(file: folder.appendingPathComponent("history.jsonl"))
         memoFile = folder.appendingPathComponent("memo.json")
         memo = Memo.load(memoFile)
@@ -90,18 +93,24 @@ final class Engine: ObservableObject {
         // Without this macOS slows our timer down, and gaps look like sleep.
         activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep,
                                                          reason: "Watching for busy apps")
-        // Slowed by a Lurch that was closed before he could undo it.
-        if Self.mayAct { queue.async { for key in self.memo.slowed { ProcID(key: key).map(self.restoreSpeed) } } }
         let t = DispatchSource.makeTimerSource(queue: queue)
         t.schedule(deadline: .now(), repeating: cpu.rules.every, leeway: .seconds(1))
         t.setEventHandler { [weak self] in self?.tick() }
         t.resume()
         timer = t
         sentry.onSummary = { [weak self] in self?.programs = $0 }
-        sentry.onGone = { [weak self] key in
-            self?.issues.removeAll { $0.id == key }
-            self?.onOver?(key)
+        // Through `queue`, like the findings, so that one can't overtake the other.
+        let gone: (String) -> Void = { [weak self] key in self?.queue.async { self?.over(key) } }
+        sentry.onGone = gone
+        auditor.onGone = gone
+        auditor.onSummary = { [weak self] in self?.audit = $0 }
+        auditor.onFinding = { [weak self] f, news in
+            // The history keeps no addresses.
+            let issue = Issue(id: f.key, alert: .security(f), proc: nil, appPath: nil,
+                              name: f.kind.isAboutTheNetwork ? "Network" : f.program, finding: f)
+            self?.queue.async { self?.post(issue, kind: "security", detail: f.title, news: news) }
         }
+        auditor.start()
         sentry.onFinding = { [weak self] f, id, show in
             let issue = Issue(id: f.key, alert: .security(f), proc: id, appPath: nil,
                               name: (f.program as NSString).lastPathComponent, finding: f, show: show)
@@ -110,11 +119,9 @@ final class Engine: ObservableObject {
         sentry.start()
     }
 
-    /// Before quitting: nothing should stay slow without Lurch there to undo it.
     func stop() {
         queue.sync {
             timer?.cancel()
-            for key in memo.slowed { if let id = ProcID(key: key) { restoreSpeed(id) } }
             memo.save(memoFile)
         }
     }
@@ -143,16 +150,15 @@ final class Engine: ObservableObject {
                 memo.toldProcs.insert(x.proc.id.key)
                 if memo.sparedProcs.contains(x.proc.id.key) { cpu.ignore(x.proc.id); continue }
                 if belongs(x.proc, to: chrome), Chrome.culprit(x.proc) == .chromeTab { tabs.insert(x.proc.id) }
-                if !lookAfter(x, now: now, chrome: chrome, news: !known) { raise(x, now: now, chrome: chrome, news: !known) }
+                raise(x, now: now, chrome: chrome, news: !known)
             case .reminder(let x):
-                raise(x, now: now, chrome: chrome, news: !memo.slowed.contains(x.proc.id.key))
+                raise(x, now: now, chrome: chrome, news: true)
             case .ended(let x):
                 tabs.remove(x.proc.id)
-                if memo.slowed.contains(x.proc.id.key) { restoreSpeed(x.proc.id) }
                 over(issueID(x.proc.id))
             }
         }
-        for x in cpu.episodes.values where tabs.contains(x.proc.id) { _ = lookAfter(x, now: now, chrome: chrome, news: false) }
+        for x in cpu.episodes.values where tabs.contains(x.proc.id) { lookAfter(x, now: now, chrome: chrome) }
 
         var apps: [String: Double] = [:]
         for p in procs { apps[p.appPath ?? p.path, default: 0] += System.footprint(p.id.pid) }
@@ -188,40 +194,19 @@ final class Engine: ObservableObject {
 
     // MARK: On his own (on `queue`)
 
-    /// Returns true when he dealt with it, so no ordinary alert is needed.
-    private func lookAfter(_ e: CPUWatch.Episode, now: Double, chrome: Chrome?, news: Bool) -> Bool {
+    private func lookAfter(_ e: CPUWatch.Episode, now: Double, chrome: Chrome?) {
         let id = e.proc.id
-        guard onHisOwn, let chrome, tabs.contains(id) else { return false }
-        let inFront = UserDefaults.standard.bool(forKey: "testFast") ? false
-            : DispatchQueue.main.sync { NSWorkspace.shared.frontmostApplication?.processIdentifier == chrome.main.id.pid }
-        func step() -> TabPolicy.Step {
-            tabPolicy.step(.init(busyFor: now - e.since, awayFor: System.secondsAway, chromeBusy: Chrome.isBusy,
-                                 chromeInFront: inFront, slowed: memo.slowed.contains(id.key) || System.isSlow(id.pid),
-                                 spared: e.ignored || memo.sparedProcs.contains(id.key), stopsToday: memo.stops.count))
+        guard onHisOwn, chrome != nil, tabs.contains(id) else { return }
+        func may() -> Bool {
+            tabPolicy.mayStop(busyFor: now - e.since, awayFor: System.secondsAway, chromeBusy: Chrome.isBusy,
+                              spared: e.ignored || memo.sparedProcs.contains(id.key), stopsToday: memo.stops.count)
         }
-        switch step() {
-        case .nothing: return false
-        case .slow:
-            guard System.process(id.pid)?.id == id, System.setSlow(id.pid, true) else { return false }
-            memo.slowed.insert(id.key)
-            memo.save(memoFile)
-            deed("Slowed down a Chrome tab that used \(Int(e.percent))% of a core.")
-            raise(e, now: now, chrome: chrome, news: news)
-            return true
-        case .stop:
-            guard step() == .stop else { return false }     // still away, a moment later?
-            let said = Chrome.stopTab(id)
-            memo.stops.append(now)
-            deed("\(said) It had been busy for \(Int((now - e.since) / 60)) minutes while you were away. Reload it to get it back.",
-                 tell: true)
-            over(issueID(id))
-            return true
-        }
-    }
-
-    private func restoreSpeed(_ id: ProcID) {
-        memo.slowed.remove(id.key)
-        if System.process(id.pid)?.id == id { _ = System.setSlow(id.pid, false) }
+        guard System.secondsAway >= tabPolicy.awayFor, may(), may() else { return }     // still away, a moment later?
+        let said = Chrome.stopTab(id)
+        memo.stops.append(now)
+        deed("\(said) It had been busy for \(Int((now - e.since) / 60)) minutes while you were away. Reload it to get it back.",
+             tell: true)
+        over(issueID(id))
     }
 
     private func considerRestart(_ chrome: Chrome, bytes: Double, now: Double) {
@@ -270,7 +255,7 @@ final class Engine: ObservableObject {
         let isChrome = Chrome.isChrome(p)
         let who = isChrome ? Chrome.culprit(p) : culprit(appPath: p.appPath)
         let mine = belongs(p, to: chrome)
-        let a = memo.slowed.contains(p.id.key) ? Alert.slowed(pid: p.id.pid, percent: e.percent) : Alert.cpu(name: p.name, pid: p.id.pid, percent: e.percent,
+        let a = Alert.cpu(name: p.name, pid: p.id.pid, percent: e.percent,
                           minutes: Int(((now - e.since) / 60).rounded()), culprit: who, canRestartChrome: mine)
         post(Issue(id: issueID(p.id), alert: a, proc: p.id, appPath: p.appPath, name: p.name),
              kind: "cpu", detail: "\(Int(e.percent))% of a core", news: news)
@@ -344,20 +329,13 @@ final class Engine: ObservableObject {
         }
         switch action {
         case .ignore:
+            if let f = issue.finding { allow(f) }
             queue.async {
                 if let p = issue.proc { self.spare(p) }
                 if issue.id.hasPrefix("memory-") { self.memo.ignoredApps.insert(String(issue.id.dropFirst(7))) }
                 self.memo.save(self.memoFile)
             }
             finish(issue, action, nil)
-        case .fullSpeed:
-            queue.async {
-                guard let p = issue.proc else { return }
-                self.spare(p)
-                self.restoreSpeed(p)
-                self.memo.save(self.memoFile)
-                DispatchQueue.main.async { self.finish(issue, action, "The tab is back at full speed.") }
-            }
         case .activityMonitor:
             NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Activity Monitor.app"))
         case .stopTab:
@@ -374,8 +352,10 @@ final class Engine: ObservableObject {
         case .restartChrome:
             restartChrome()
         case .allow:
-            if let f = issue.finding { sentry.allow(f) }
+            if let f = issue.finding { allow(f) }
             finish(issue, action, "I won't mention that again.")
+        case .showMe:
+            issue.finding.map(Self.showSettings)
         case .showInFinder:
             if let s = issue.show { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: s)]) }
         case .stopIt:
@@ -385,6 +365,19 @@ final class Engine: ObservableObject {
                !show.contains((own as NSString).deletingLastPathComponent) { return }
             sentry.stop(id, name: issue.name) { self.finish(issue, action, $0) }
         }
+    }
+
+    private func allow(_ f: Finding) { f.kind.isAboutAProgram ? sentry.allow(f) : auditor.allow(f) }
+
+    private static func showSettings(_ f: Finding) {
+        if f.kind == .certificate, let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.keychainaccess") {
+            NSWorkspace.shared.open(app)
+            return
+        }
+        let page = f.kind.isAboutTheNetwork ? "com.apple.Network-Settings.extension"
+            : f.kind == .update || f.key.hasSuffix("auto-updates") ? "com.apple.Software-Update-Settings.extension"
+            : "com.apple.settings.PrivacySecurity.extension"
+        if let u = URL(string: "x-apple.systempreferences:" + page) { NSWorkspace.shared.open(u) }
     }
 
     func restartChrome() {

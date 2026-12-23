@@ -32,6 +32,13 @@ public struct Program: Equatable {
 public struct Finding: Equatable {
     public enum Kind: String, Codable {
         case tampered, impostor, oddPlace, browserLaunch, passwordTrap, passwordTheft, downloadAndRun, startup
+        case intercepted, certificate, proxy, router, dns, hosts, extensions, update, protection
+
+        /// About one program, and not about how the Mac is set up.
+        public var isAboutAProgram: Bool {
+            [.tampered, .impostor, .oddPlace, .browserLaunch, .passwordTrap, .passwordTheft, .downloadAndRun, .startup].contains(self)
+        }
+        public var isAboutTheNetwork: Bool { [.intercepted, .certificate, .proxy, .router, .dns, .hosts].contains(self) }
     }
     public let kind: Kind
     public let program: String          // path
@@ -40,6 +47,9 @@ public struct Finding: Equatable {
     public let advice: String
     /// Allowing one finding allows the same thing again, and nothing else.
     public let key: String
+    public init(kind: Kind, program: String, title: String, body: String, advice: String, key: String) {
+        self.kind = kind; self.program = program; self.title = title; self.body = body; self.advice = advice; self.key = key
+    }
 }
 
 public enum Rules {

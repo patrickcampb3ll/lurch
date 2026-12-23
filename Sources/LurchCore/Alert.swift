@@ -3,13 +3,13 @@ import Foundation
 public enum Action: String {
     case ignore = "Ignore"
     case stopTab = "Stop This Tab"
-    case fullSpeed = "Full Speed"
     case restartChrome = "Restart Chrome"
     case quitApp = "Quit App"
     case activityMonitor = "Open Activity Monitor"
     case allow = "Allow"
     case stopIt = "Stop It"
     case showInFinder = "Show in Finder"
+    case showMe = "Show Me"
 }
 
 public enum Culprit: Equatable {
@@ -67,16 +67,17 @@ public struct Alert {
 
     public static func security(_ f: Finding) -> Alert {
         Alert(title: f.title, body: f.body, advice: f.advice,
-              actions: f.kind == .startup ? [.allow, .showInFinder] : [.allow, .showInFinder, .stopIt])
+              actions: actions(f))
     }
 
-    /// Lurch has already slowed this tab down.
-    public static func slowed(pid: Int32, percent: Double) -> Alert {
-        Alert(title: "I slowed down a busy Chrome tab",
-              body: "It was using \(Int(percent.rounded()))% of a processor core (process \(pid)). It still works, only slower.",
-              advice: "Full Speed undoes this and leaves the tab alone. Stop This Tab ends it, and possibly others "
-                  + "from the same site; unsaved typing in them is lost.",
-              actions: [.fullSpeed, .stopTab])
+    static func actions(_ f: Finding) -> [Action] {
+        switch f.kind {
+        case .startup: return [.allow, .showInFinder]
+        case .intercepted, .router, .hosts, .extensions: return [.allow]
+        case .certificate, .proxy, .dns, .protection: return [.allow, .showMe]
+        case .update: return f.program == "Google Chrome" ? [.ignore, .restartChrome] : [.ignore, .showMe]
+        default: return [.allow, .showInFinder, .stopIt]
+        }
     }
 
     public static func battery(name: String, percent: Double, hoursLeft: Double, culprit: Culprit,

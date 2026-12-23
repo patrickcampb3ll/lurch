@@ -6,6 +6,8 @@ Needs Xcode 15 or later. There are no other dependencies.
     scripts/build-app.sh        # dist/Lurch.app
     scripts/check-app.sh        # the built app against a busy process and a throwaway Chrome
     scripts/check-guard.sh      # harmless acted-out attacks, to see that each is noticed
+    scripts/check-audit.sh      # network, extension and update alerts, with made-up facts
+    scripts/release.sh          # signs, has Apple check it, and makes the disk image to share
     scripts/package.sh          # dist/Lurch-<version>.dmg for sharing
 
 Set `SIGN_ID` to one of your own signing identities (`security find-identity -v -p codesigning`) when building for yourself, or macOS may ask for permissions again after each build. **Never share that build:** the certificate has your email address in it. `package.sh` signs without an identity and stops if it finds one, or your user name, in the app.
@@ -14,6 +16,7 @@ Set `SIGN_ID` to one of your own signing identities (`security find-identity -v 
 
 - `Sources/LurchCore`: every decision, with no access to the system. Time and samples are passed in, so all of it can be tested.
 - `Sources/Lurch/Sentry.swift`: watches programs and startup items; its rules are in `LurchCore/Guard.swift`.
+- `Sources/Lurch/Auditor.swift`: the network, extensions and updates; its rules are in `LurchCore/Audit.swift`.
 - `Sources/Lurch/Engine.swift`: the loop, and what the buttons do.
 - `Sources/Lurch/Chrome.swift`, `System.swift`: finding, stopping and restarting; reading processes and memory.
 - `Sources/Lurch/PanelView.swift`, `Style.swift`, `Butler.swift`: the look. Everything is drawn in code.
@@ -27,4 +30,4 @@ Set `SIGN_ID` to one of your own signing identities (`security find-identity -v 
 
 ## Releasing
 
-Raise the version in `scripts/build-app.sh`, add it to `CHANGELOG.md`, run the tests, `check-app.sh` and `check-guard.sh`, then `package.sh`. A build that opens without the Privacy & Security step needs a paid Apple developer account and notarization, which the scripts don't do yet.
+Raise the version in `scripts/build-app.sh`, add it to `CHANGELOG.md`, run the tests, and the three `check-` scripts (they can run side by side), then `TEAM_ID=yourteam scripts/release.sh`. It needs a paid Apple developer account signed in to Xcode, whose name is then visible in the app's signature. Without one, `package.sh` makes an unsigned disk image that macOS refuses at first.

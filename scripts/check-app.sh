@@ -45,8 +45,7 @@ alone() {   # what he does on his own
     browser c2
     start own c2 -onHisOwn YES -testFast YES -settle 0 -appShare 9 -pretendAway 0
     sleep 26
-    want own 'Slowed down a Chrome tab' "someone here: he slows a busy tab"
-    [ "$(ps -Axo pri=,args= | grep -- "--type=renderer.*$T/c2" | grep -v grep | awk '$1==4' | wc -l)" -ge 1 ]; result $? "and it really runs at low priority"
+    want own '"cpu".*Google Chrome' "someone here: he tells about a busy tab"
     count own 'while you were away' 0 "but does not stop it"
     count own 'Restarted Chrome' 0 "or restart Chrome"
     old=$(main_pid c2)

@@ -48,36 +48,15 @@ public struct RestartPolicy {
     }
 }
 
-/// What Lurch may do on his own about a busy Chrome tab.
+/// When Lurch may stop a busy Chrome tab on his own: only while nobody is here.
 public struct TabPolicy {
     public var stopAfter: TimeInterval = 600
     public var awayFor: TimeInterval = 600
     public var stopsPerDay = 3
     public init() {}
 
-    public enum Step: Equatable { case nothing, slow, stop }
-
-    public struct Facts {
-        public var busyFor: TimeInterval
-        public var awayFor: TimeInterval
-        public var chromeBusy: Bool         // playing or in a call
-        public var chromeInFront: Bool      // the tab may be the one being used
-        public var slowed: Bool
-        public var spared: Bool             // the user said to leave it alone
-        public var stopsToday: Int
-        public init(busyFor: TimeInterval, awayFor: TimeInterval, chromeBusy: Bool, chromeInFront: Bool,
-                    slowed: Bool, spared: Bool, stopsToday: Int) {
-            self.busyFor = busyFor; self.awayFor = awayFor; self.chromeBusy = chromeBusy
-            self.chromeInFront = chromeInFront; self.slowed = slowed; self.spared = spared
-            self.stopsToday = stopsToday
-        }
-    }
-
-    /// Slowing can be undone, so it may happen while someone is here. Stopping can't, so it waits.
-    public func step(_ f: Facts) -> Step {
-        if f.spared || f.chromeBusy { return .nothing }
-        let away = f.awayFor >= awayFor
-        if away, f.busyFor >= stopAfter, f.stopsToday < stopsPerDay { return .stop }
-        return !f.slowed && (away || !f.chromeInFront) ? .slow : .nothing
+    /// `chromeBusy`: playing or in a call. `spared`: the user said to leave it alone.
+    public func mayStop(busyFor: TimeInterval, awayFor away: TimeInterval, chromeBusy: Bool, spared: Bool, stopsToday: Int) -> Bool {
+        !spared && !chromeBusy && away >= awayFor && busyFor >= stopAfter && stopsToday < stopsPerDay
     }
 }

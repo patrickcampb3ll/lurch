@@ -60,16 +60,6 @@ enum System {
         return .init(watts: -amps * volts / 1e6, fullWattHours: full * volts / 1e6, leftWattHours: left * volts / 1e6)
     }
 
-    /// Chrome puts hidden tabs at this priority by itself; there is nothing left to slow down then.
-    static func isSlow(_ pid: Int32) -> Bool {
-        (Int(run("/bin/ps", ["-o", "pri=", "-p", "\(pid)"]).trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0) <= 4
-    }
-
-    /// Background priority: the process keeps working, on the efficient cores and behind everything else.
-    static func setSlow(_ pid: Int32, _ slow: Bool) -> Bool {
-        setpriority(PRIO_DARWIN_PROCESS, id_t(pid), slow ? PRIO_DARWIN_BG : 0) == 0
-    }
-
     static var secondsAway: TimeInterval {
         // Tests may pretend, but only with a throwaway Chrome.
         if Chrome.testFolder != nil, let t = UserDefaults.standard.string(forKey: "pretendAway") { return Double(t) ?? 0 }

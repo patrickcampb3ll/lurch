@@ -11,7 +11,6 @@ public struct Memo: Codable, Equatable {
     public var ignoredApps: Set<String> = []
     public var toldProcs: Set<String> = []          // busy processes, by ProcID.key
     public var sparedProcs: Set<String> = []        // ... that the user said to leave alone
-    public var slowed: Set<String> = []             // tabs to give their speed back
     public var stops: [TimeInterval] = []           // tabs stopped on his own
     public var chrome: String?                      // the Chrome that settledBytes belongs to
     public var settledBytes: Double?
@@ -30,7 +29,6 @@ public struct Memo: Codable, Equatable {
     public mutating func tidy(alive: Set<String>, now: TimeInterval) {
         toldProcs.formIntersection(alive)
         sparedProcs.formIntersection(alive)
-        slowed.formIntersection(alive)
         stops.removeAll { now - $0 > 86400 }
     }
 

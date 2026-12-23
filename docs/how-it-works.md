@@ -14,6 +14,15 @@ The rules are in `Guard.swift`, each with a test. They only judge behaviour; the
 
 Blocking programs before they run needs Apple's Endpoint Security permission, which Lurch does not have.
 
+## The network, extensions and updates
+
+`Auditor.swift` reads the facts and `Audit.swift` judges them, each rule with a test. How the Mac was set up at the first look counts as normal for DNS, the hosts file and extensions. Extra certificates and proxies are reported even then.
+
+- **Signed again:** Lurch follows macOS's own verdict on a connection, then looks at the authority at the top of the chain. If macOS trusts it but it isn't one of the built-in ones, something in between opened the connection.
+- **Router:** the hardware address behind the router's address is compared for as long as the Mac keeps the same address. A new network starts over.
+- **Extensions** are read from Chrome's preferences, for all profiles.
+- **Updates** come from Google's version history, counting only versions given to everyone, Apple's update list, and CISA's Known Exploited Vulnerabilities, counting only recent flaws added in the last 30 days.
+
 ## Busy and bloated apps
 
 Every 30 seconds Lurch reads the list of processes with `ps`, and each one's memory from the system.
@@ -41,7 +50,7 @@ Every look reads what the battery is supplying. Averaged over ten minutes, if a 
 
 ## On his own
 
-The rules are in `RestartPolicy.swift`, each with a test. Slowing sets the process to background priority, which can be undone; it is undone when the tab calms down, when Lurch quits, and at the next start if he was closed abruptly. Everything is checked again right before he acts. Growth is measured against Chrome's settled size, so many tabs that are simply big don't cause one restart after another.
+The rules are in `RestartPolicy.swift`, each with a test. Everything is checked again right before he acts. Growth is measured against Chrome's settled size, so many tabs that are simply big don't cause one restart after another.
 
 ## Restarting Chrome
 

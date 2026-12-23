@@ -165,6 +165,10 @@ For **Watch for Scams** he reads the addresses and titles of pages Chrome has ju
 
 He also reads the settings files of those agents, to see their tools. He keeps the name of each tool and of the program it runs, and a fingerprint to notice changes, never the keys that may be in there.
 
+## Build him, share in it
+
+Accepted pull requests will earn a share of what the company makes. The ledger writes itself and anyone can check it. It opens when Lurch LLC is formed: [how it works](estate/README.md).
+
 ## Limits
 
 - Chrome is the only browser he looks after, by design.

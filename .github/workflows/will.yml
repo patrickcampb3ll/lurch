@@ -1,0 +1,19 @@
+# Checks changes to the ledger: it may only grow, and only its owner adds bounties by hand.
+name: The ledger is intact
+on:
+  pull_request: { paths: ["estate/**"] }
+permissions: { contents: read }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      BASE: ${{ github.event.pull_request.base.sha }}
+      WHO: ${{ github.event.pull_request.user.login }}
+      OWNER: ${{ github.repository_owner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - run: |
+          git show "$BASE:estate/will.jsonl" > /tmp/old.jsonl 2>/dev/null || : > /tmp/old.jsonl
+          if [ "$WHO" != "$OWNER" ] && ! cmp -s /tmp/old.jsonl estate/will.jsonl; then echo "Only the owner and the merge itself write in the ledger."; exit 1; fi
+          cd estate && python3 test_will.py && python3 will.py check /tmp/old.jsonl

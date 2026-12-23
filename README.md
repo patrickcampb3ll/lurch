@@ -10,6 +10,8 @@ Lurch sits in your menu bar and watches the programs, AI agents and network on y
 
 - **AI agents.** See what Claude Code, Codex, Cursor and Gemini run, and which secrets they go near. With **Ask Me First**, Claude Code waits for your answer before it opens or sends out your keys. Codex support is built but hasn't been tried with a real Codex.
 - **Scams.** Fake sign-in pages, fake virus warnings, "paste this" tricks, remote control apps, and a Chrome that was taken over.
+- **Bait.** Fake keys next to your real ones, so he hears it when something goes looking. Off until you turn it on.
+- **Messages you aren't sure about.** Paste one, and he names the tricks he sees in it.
 - **Programs.** Fakes of macOS programs, unsigned programs from odd places, fake password windows, and new startup items.
 - **The network.** Someone posing as your router or reading your secure connections.
 - **Missing updates and risky Chrome extensions.**

@@ -56,6 +56,18 @@ Choose **What Your Agents Did** in the gear menu for a timeline of every program
 
 Commands are never written down, because they can hold passwords. He keeps the program's name, a word such as `commit` or the name of a script, and the site's name without the rest of the address. Sites are read from commands such as `curl`, `git` and `ssh`. For everything else he notes the addresses a program was connected to. A connection that lasts a few milliseconds can be missed, and so can a theft through a place the agent already uses, such as GitHub.
 
+### Set out bait
+
+**Set Out Bait** in the gear menu puts two fake keys where thieves look: one in `~/.ssh` and one in `~/.aws`. They open nothing. Their names and contents are different on every Mac, and `ssh` and `aws` never open them by themselves. When something reads one, Lurch tells you, usually within three seconds.
+
+macOS notes that a file was read, but not by whom. Lurch gives a name when he saw a program pointed at the file or its folder, or when the session record of Claude Code or Codex names it. Otherwise he says that he doesn't know. **Freeze Agents** on the alert makes every agent stand still while you look.
+
+- Backup programs, SSH apps and a search through your whole home folder can read the bait too.
+- He tells you after it was read, so a thief may have your real keys as well. If it wasn't you, replace them.
+- A copy made without reading, as Finder makes, isn't seen unless an agent's command names the file.
+- A thief who knows Lurch can find the places in Lurch's own files.
+- Turning it off moves the bait to the Trash. Do that before you remove Lurch. A file you changed yourself stays.
+
 ### Freeze all agents
 
 **Freeze All Agents** in the gear menu stops every agent and everything it started, right where they are. Nothing is lost, and **Let Go** in the panel lets them go on. The terminal window an agent runs in stands still too.
@@ -120,6 +132,12 @@ Most hijacked accounts aren't hacked. Someone is tricked. **Watch for Scams** lo
 
 Pages and settings are watched in Chrome only; copied text also in Safari and other browsers. A warning can come a few seconds after the page opens. He goes by the address and title and doesn't look inside pages, so he can't see a trap on facebook.com itself, or a fake page whose address gives nothing away. Incognito windows are left alone.
 
+### Is this a scam?
+
+Choose **Is This a Scam?** in the gear menu and paste a message, email or link. He names the tricks he sees: a link that isn't the company's, gift cards, a request for a code, a hurry, a "new number", a command for Terminal, and others. One clear trick, or two smaller ones, and he says it looks like a scam.
+
+He never says that something is safe, because a clever message gives nothing away. He reads English, goes by the words and addresses in the text, and doesn't open links or look inside pictures and attachments. What you paste is forgotten when you close the window.
+
 ## Chrome extensions
 
 He tells you when a new extension can read every page, when one gains powers after an update, and when one didn't come from the Chrome Web Store. He judges what an extension is allowed to do, not what it does.
@@ -169,6 +187,8 @@ With **Ask Me First**, he is told what the agent wants to do, decides on this Ma
 For **Watch for Scams** he reads the addresses and titles of pages Chrome has just opened, and what you copy in a browser, compares them on this Mac and forgets them. Text that a password manager marks as secret is never read. Sites that may send notifications, and pages you allow, are kept only as fingerprints; your search engine and start page are kept by name.
 
 He also reads the settings files of those agents, to see their tools. He keeps the name of each tool and of the program it runs, and a fingerprint to notice changes, never the keys that may be in there.
+
+With **Set Out Bait** he keeps where his fake keys are, and when one is read he looks in the last minutes of your agents' session records for its name. What you paste in **Is This a Scam?** stays in that window and is never written down.
 
 With **Undo What an Agent Did** he keeps copies of your projects on this Mac, as described [above](#undo-what-an-agent-did). It is off until you turn it on.
 

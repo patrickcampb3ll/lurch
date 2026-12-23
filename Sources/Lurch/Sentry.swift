@@ -33,6 +33,7 @@ final class Sentry {
     var onDeeds: (([Deed], [(site: String, by: Deed)]) -> Void)?
     var onMeddling: (() -> Void)?       // something else wrote in his files
     var onSummary: ((Summary) -> Void)?
+    var onBait: ((Bait.Piece, _ agent: String, Program) -> Void)?
     var onPlace: ((_ agent: String, _ folder: String, _ session: String) -> Void)?      // where agents work
 
     private let queue = DispatchQueue(label: "sentry", qos: .utility)
@@ -49,6 +50,8 @@ final class Sentry {
     private var work: [String: [String: Int]] = [:]      // by agent, then program
     private var toolIssues: [String: AgentTool] = [:]    // by key
     private var toolFiles: [String: (at: Date?, tools: [AgentTool])] = [:]
+    private var bait: [Bait.Piece] = []
+    private var near: [(bait: String, isFile: Bool, program: Program, agent: String?, at: Date)] = []       // who was pointed at it
     private let shadow = Shadow()
     private var contacts = Contacts()
     private let contactsFile: KeptFile
@@ -96,7 +99,7 @@ final class Sentry {
             let above = self.above(pid), now = Date()
             let agent = above.flatMap(Agents.name) ?? "An AI agent", session = above?.id.key ?? named
             let look = Look(ask, agent: agent, home: agentHome, own: own, me: ProcessInfo.processInfo.processIdentifier)
-            let f = Gate.judge(look, agent: agent, near: contacts.near(session, now: now), isNew: { contacts.isNew($0, agent: agent, now: now) })
+            let f = Gate.judge(look, agent: agent, near: contacts.near(session, now: now), isBait: bait.contains { isAbout(look, $0) }, isNew: { contacts.isNew($0, agent: agent, now: now) })
             return (f, look, agent, session)
         }
     }
@@ -120,6 +123,42 @@ final class Sentry {
             default: return false
             }
         }
+    }
+
+    // MARK: Bait
+
+    func watch(_ pieces: [Bait.Piece]) { queue.async { self.bait = pieces } }
+
+    private func isAbout(_ l: Look, _ p: Bait.Piece) -> Bool { l.secretFile.map { p.path.lowercased().hasSuffix("/" + $0.lowercased()) } ?? false }
+
+    /// The user let an agent have it a moment ago. Not for the main thread.
+    func isAllowedNow(_ p: Bait.Piece, agent: String?) -> Bool {
+        queue.sync { approvals.contains { Date().timeIntervalSince($0.at) < 600 && isAbout($0.look, p) && (agent == nil || agent == $0.agent) } }
+    }
+
+    /// The last program that was pointed at it, or at its folder, in the minute before it was read. Not for the main thread.
+    func whoWent(to p: Bait.Piece, at: Date) -> (agent: String?, program: Program)? {
+        queue.sync {
+            let all = near.filter { $0.bait == p.path && (-2...60).contains(at.timeIntervalSince($0.at)) }
+            let best = all.last { $0.isFile && !Rules.isShell($0.program) } ?? all.last { !Rules.isShell($0.program) } ?? all.last
+            return best.map { ($0.agent ?? Agents.name(of: $0.program), $0.program) }
+        }
+    }
+
+    /// True when an agent's program was pointed at the bait itself.
+    private func lookAtBait(_ p: Program, _ agent: String?) -> Bool {
+        var isTold = false
+        for b in bait {
+            let n = Bait.names(b, p.arguments, home: agentHome)
+            guard n.file || n.folder else { continue }
+            if Bait.harmless.contains(p.name) { isTold = isTold || n.file; continue }
+            near.removeAll { Date().timeIntervalSince($0.at) > 120 }
+            near.append((b.path, n.file, p, agent, Date()))
+            guard n.file, let agent, !Rules.isShell(p), Agents.name(of: p) == nil else { continue }
+            isTold = true
+            onBait?(b, agent, p)
+        }
+        return isTold
     }
 
     /// The nearest agent above a program.
@@ -292,7 +331,7 @@ final class Sentry {
         for p in fresh {
             let agent = seen[p.id.pid]?.agent
             var alert: String?
-            if let agent, let f = Agents.check(p, agent: agent, home: agentHome) { report(f, p.id, p.path, agent) }
+            if !lookAtBait(p, agent), let agent, let f = Agents.check(p, agent: agent, home: agentHome) { report(f, p.id, p.path, agent) }
             let group = seen.values.filter { $0.program.group == p.group && now - $0.at < 10 }.map(\.program)
             defer {
                 if let agent, let d = Deed(p, agent: agent, folder: folder ?? Self.folder(p.id.pid), alert: alert, home: agentHome, now: Date()) {

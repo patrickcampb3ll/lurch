@@ -321,13 +321,13 @@ public struct Look: Equatable {
 public enum Gate {
     /// What Lurch wants the user to decide first, or nil when it may simply go on. `near`: the secret this agent went
     /// near a moment ago. `isNew`: it hasn't been there before.
-    public static func judge(_ l: Look, agent: String, near: (what: String, seconds: Int)?, isNew: (String) -> Bool) -> Finding? {
+    public static func judge(_ l: Look, agent: String, near: (what: String, seconds: Int)?, isBait: Bool = false, isNew: (String) -> Bool) -> Finding? {
         func hold(_ why: String, _ title: String, _ body: String, _ detail: String, _ line: String) -> Finding {
-            var f = Finding(kind: .held, program: l.program ?? l.sender ?? agent, title: title, body: body,
+            var f = Finding(kind: .held, program: l.program ?? l.sender ?? agent, title: title, body: body + (isBait ? " This key is bait: a fake that Lurch put there, so nobody needs it." : ""),
                 advice: "It is waiting for you. Allow Once also lets the same thing pass for the next ten minutes. Without an answer, it is refused.",
                 key: "held|\(agent)|\(why)|\(detail)")
             f.agent = agent
-            f.line = line
+            f.line = isBait ? "That one is bait. Refuse, unless you asked for it." : line
             f.needles = l.sites + [l.secretFile].compactMap { $0 }.filter { !$0.isEmpty }
             return f
         }

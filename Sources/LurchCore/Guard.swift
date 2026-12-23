@@ -32,7 +32,7 @@ public struct Program: Equatable {
 public struct Finding: Equatable {
     public enum Kind: String, Codable {
         case tampered, impostor, oddPlace, browserLaunch, passwordTrap, passwordTheft, downloadAndRun, startup
-        case agentSecrets, agentTool, agentTheft, memory
+        case agentSecrets, agentTool, agentTheft, memory, bait
         case held, gateGone
         case fakePage, fakeWarning, badPaste, takeover, remote
         case intercepted, certificate, proxy, router, dns, hosts, extensions, update, protection
@@ -64,7 +64,7 @@ public struct Finding: Equatable {
     }
 
     /// Something an agent started, so its session may say why.
-    public var isAnAgentsDoing: Bool { agent != nil && [.agentSecrets, .agentTheft, .downloadAndRun].contains(kind) }
+    public var isAnAgentsDoing: Bool { agent != nil && [.agentSecrets, .agentTheft, .downloadAndRun, .bait].contains(kind) }
 
     public func adding(_ more: String) -> Finding {
         var f = Finding(kind: kind, program: program, title: title, body: body + " " + more, advice: advice, key: key)

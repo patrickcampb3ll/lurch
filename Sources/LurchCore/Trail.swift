@@ -119,6 +119,14 @@ public struct Trail {
         return "The last thing it read from outside was \(last.label), \(ago)."
     }
 
+    /// Whether it pointed one of its own tools at this file around that moment.
+    public func used(_ name: String, at: Date) -> Bool {
+        let name = name.lowercased()
+        return steps.contains { s in
+            s.kind == .use && abs(at.timeIntervalSince(s.at)) < 120 && s.input.values.contains { "\($0)".lowercased().contains(name) }
+        }
+    }
+
     static func givesOrders(_ cause: String) -> Bool { cause.hasSuffix("gives orders to AI agents.") }
     /// The page or file in that sentence, if it is a likely cause.
     static func place(_ cause: String) -> String? {

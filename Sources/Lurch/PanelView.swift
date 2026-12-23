@@ -7,6 +7,7 @@ struct PanelView: View {
     @ObservedObject var office: Office
     @ObservedObject var gate: Gatekeeper
     @ObservedObject var freezer: Freezer
+    @ObservedObject var baiter: Baiter
     @AppStorage("trail") private var trail = true
     @AppStorage("scams") private var scams = true
     @AppStorage("onHisOwn") private var onHisOwn = false
@@ -16,8 +17,9 @@ struct PanelView: View {
 
     private static let timeline = TimelineWindow()
     private static let undo = UndoWindow()
+    private static let scam = ScamWindow()
 
-    init(engine: Engine) { self.engine = engine; office = engine.office; gate = engine.gate; freezer = engine.freezer }
+    init(engine: Engine) { self.engine = engine; office = engine.office; gate = engine.gate; freezer = engine.freezer; baiter = engine.baiter }
 
     private let shown = 3
     @State private var height: CGFloat = 300
@@ -69,6 +71,7 @@ struct PanelView: View {
                     programs
                     agents
                     if !gate.on.isEmpty { row("hand.raised", "Ask me first", gate.on.sorted().joined(separator: ", ")) }
+                    if baiter.out > 0 { row("key", "Bait", baiter.out == 1 ? "1 fake key out" : "\(baiter.out) fake keys out") }
                     if let a = office.admin {
                         row("person.badge.key", "Admin agent", !office.logIsIntact ? "\(a.agent), log was changed" : a.agent + (office.alone ? ", small decisions" : ", asks first"))
                     }
@@ -130,6 +133,7 @@ struct PanelView: View {
             Text(engine.issues.isEmpty ? "All quiet" : "You rang?").font(.headline)
             Spacer()
             Menu {
+                Button("Is This a Scam?…") { Self.scam.show() }
                 Button("Restart Chrome Now") { engine.restartChrome() }
                     .disabled(engine.working || !engine.chromeIsOpen)
                 Toggle("Act on His Own", isOn: $onHisOwn)
@@ -140,6 +144,7 @@ struct PanelView: View {
                 if freezer.frozen.isEmpty { Button("Freeze All Agents") { engine.freeze() } } else { Button("Let All Agents Go On") { freezer.thaw() } }
                 Button("What Your Agents Did…") { Self.timeline.show(engine.chronicle) }
                 Button("Undo What an Agent Did…") { Self.undo.show(engine.keeper) }
+                Toggle("Set Out Bait", isOn: Binding(get: { baiter.isOn }, set: { baiter.set($0) { engine.say($0) } }))
                 Menu("Ask Me First") {
                     ForEach(gate.choices, id: \.agent) { p in
                         Toggle(p.agent, isOn: Binding(get: { gate.on.contains(p.agent) }, set: { engine.say(gate.set(p.agent, $0)) }))

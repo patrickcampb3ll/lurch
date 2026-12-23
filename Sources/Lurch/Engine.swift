@@ -42,6 +42,7 @@ final class Engine: ObservableObject {
     let gate: Gatekeeper
     let freezer: Freezer
     let keeper: Keeper
+    let baiter: Baiter
     private let updater: Updater
     private let scout: Scout
     var onWish: ((String, String, Issue) -> Void)?
@@ -96,6 +97,7 @@ final class Engine: ObservableObject {
         office = Office(folder: folder)
         freezer = Freezer(folder: folder, sentry: sentry)
         keeper = Keeper(folder: folder, home: Gatekeeper.home, freezer: freezer)
+        baiter = Baiter(folder: folder, sentry: sentry)
         updater = Updater(folder: folder)
         chronicle = Chronicle(folder: folder)
         history = History(file: folder.appendingPathComponent("history.jsonl"))
@@ -173,7 +175,7 @@ final class Engine: ObservableObject {
         gate.onRefused = { [weak self] f in self?.queue.async { self?.deed(Autonomy.said(f), name: f.agent ?? "AI agent", tell: true) } }
         gate.onMissing = raise
         gate.onOver = gone
-        sentry.onFinding = { [weak self] f, id, show in
+        let found: (Finding, ProcID?, String) -> Void = { [weak self] f, id, show in
             guard let self else { return }
             guard let agent = f.agent, f.isAnAgentsDoing, UserDefaults.standard.bool(forKey: "trail"), Gatekeeper.mayTouchAgents else { return report(f, id, show) }
             DispatchQueue.global(qos: .utility).async {
@@ -183,7 +185,11 @@ final class Engine: ObservableObject {
                 self.report(cause.map(f.adding) ?? f, id, show)
             }
         }
+        sentry.onFinding = found
+        baiter.onFinding = { found($0, nil, $0.program) }
+        baiter.onMeddling = { [weak self] in self?.meddled() }
         sentry.start()
+        baiter.start()
     }
 
     private func report(_ f: Finding, _ id: ProcID?, _ show: String) {
@@ -479,6 +485,8 @@ final class Engine: ObservableObject {
         case .allowOnce, .refuse:
             gate.decide(issueID, action == .allowOnce)
             finish(issue, action, action == .allowOnce ? "I let it pass." : "I refused it.")
+        case .freeze:
+            freezer.freeze { [weak self] n in self?.finish(issue, action, n == 0 ? "No agents are running." : nil) }
         case .updateLurch:
             guard let v = issue.finding?.key.split(separator: "|").last else { return }
             update(to: String(v))
@@ -505,7 +513,7 @@ final class Engine: ObservableObject {
     }
 
     private func allow(_ f: Finding) {
-        if f.kind == .memory { return }
+        if f.kind == .memory || f.kind == .bait { return }      // the next time is news again
         if f.kind == .gateGone { if let a = f.agent { gate.accept(a, false) }; return }
         if f.kind.isAScam { return scout.allow(f) }
         f.kind.isAboutAProgram ? sentry.allow(f) : auditor.allow(f)

@@ -1,5 +1,12 @@
 # Changes
 
+## 0.16
+
+- **Set Out Bait**, in the gear menu: two fake keys where thieves look. When anything reads one, he tells you, and says which AI agent or program it was if he can. Off until you turn it on.
+- **Freeze Agents** is a button on that alert.
+- **Is This a Scam?**, in the gear menu: paste a message, email or link, and he names the tricks he sees in it. Nothing is opened, kept or sent.
+- Command-C, V, A and W work in his windows.
+
 ## 0.15
 
 - **Check for Updates** in the gear menu looks for a newer Lurch right away.

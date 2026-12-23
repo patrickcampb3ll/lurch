@@ -16,6 +16,7 @@ public enum Action: String {
     case secure = "Secure My Account"
     case clearIt = "Clear It"
     case updateLurch = "Update"
+    case freeze = "Freeze Agents"
 }
 
 public enum Culprit: Equatable {
@@ -89,6 +90,7 @@ public struct Alert {
         switch f.kind {
         case .startup, .agentTool: return [.allow, .showInFinder]
         case .held: return [.allowOnce, .refuse]
+        case .bait: return f.agent == nil ? [.ignore] : [.ignore, .freeze]
         case .gateGone: return [.allow, .putBack]
         case .fakePage: return [.allow, .secure]
         case .fakeWarning: return [.allow, .quitApp]

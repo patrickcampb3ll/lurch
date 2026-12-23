@@ -50,15 +50,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         if UserDefaults.standard.bool(forKey: "onHisOwn") {
             DispatchQueue.global().async { NSLog("downloads folder readable: \(Chrome.downloading != nil)") }
         }
+        NSApp.mainMenu = Self.menu
         engine.start()
         TestHooks.start(engine)
+    }
+
+    /// Never seen, but without it Command-V, C, A and W do nothing in his windows.
+    private static var menu: NSMenu {
+        let all = NSMenu(), edit = NSMenu(title: "Edit"), item = NSMenuItem()
+        for (title, action, key) in [("Undo", "undo:", "z"), ("Cut", "cut:", "x"), ("Copy", "copy:", "c"), ("Paste", "paste:", "v"), ("Select All", "selectAll:", "a"), ("Close", "performClose:", "w")] {
+            edit.addItem(withTitle: title, action: Selector((action)), keyEquivalent: key)
+        }
+        item.submenu = edit
+        all.addItem(NSMenuItem())       // the first one is the app's own
+        all.addItem(item)
+        return all
     }
 
     private static let buttonSets: [[Action]] = [
         [.restartChrome, .stopTab, .ignore], [.stopTab, .ignore], [.restartChrome, .ignore],
         [.ignore],
         [.stopIt, .allow, .showInFinder], [.showInFinder, .allow], [.allowOnce, .refuse], [.allow, .putBack],
-        [.allow, .secure], [.allow, .quitApp], [.allow, .clearIt],
+        [.ignore, .freeze], [.allow, .secure], [.allow, .quitApp], [.allow, .clearIt],
         [.allow], [.allow, .showMe], [.ignore, .showMe], [.ignore, .updateLurch],
         [.activityMonitor, .quitApp, .ignore], [.activityMonitor, .ignore],
     ]
@@ -139,12 +152,31 @@ enum TestHooks {
                 case "thaw": engine.freezer.thaw()
                 case "undo": if let c = engine.keeper.copies.last(where: { $0.agent != nil }) { engine.keeper.goBack(to: c) }
                 case "clear": engine.say(nil)
+                case "bait": engine.baiter.set(true) { engine.say($0) }
+                case "no bait": engine.baiter.set(false) { engine.say($0) }
+                case "keys":        // whether Command-A reaches the paste box, and so Command-V too
+                    let w = ScamWindow()
+                    w.show(with: "some words")
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                        let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0, windowNumber: 0, context: nil, characters: "a", charactersIgnoringModifiers: "a", isARepeat: false, keyCode: 0)!
+                        let box = NSApp.keyWindow?.firstResponder as? NSTextView
+                        let took = NSApp.mainMenu?.performKeyEquivalent(with: e) ?? false
+                        engine.say("keys \(took) \(box?.selectedRange().length ?? -1)")
+                        w.close()
+                    }
                 case "check": engine.checkForUpdates()
                 case "quit": NSApp.terminate(nil)
                 default: if w.hasPrefix("update ") { engine.update(to: String(w.dropFirst(7))) }
                 }
             }
             Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { _ in try? [engine.keeper.said, engine.message].compactMap { $0 }.joined(separator: "\n").write(toFile: own + "/said", atomically: true, encoding: .utf8) }
+        }
+        if let path = Switch.text("renderScam") {
+            let paper = ScamPaper()
+            paper.text = Switch.text("scamText") ?? ""
+            Timer.scheduledTimer(withTimeInterval: 2, repeats: false) { _ in
+                MainActor.assumeIsolated { render(ScamView(paper: paper).frame(width: 480, height: 520), to: path) }
+            }
         }
         if let path = Switch.text("renderUndo") {
             Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in

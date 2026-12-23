@@ -6,7 +6,7 @@
 <title>Lurch: see what your AI agents do on your Mac</title>
 <meta name="description" content="Lurch shows what Claude Code, Codex and Cursor run on your Mac, which secrets they go near and where they connect. Open source.">
 <meta property="og:title" content="Lurch: see what your AI agents do on your Mac">
-<meta property="og:description" content="What they ran, which secrets they went near and where they connected. Open source.">
+<meta property="og:description" content="See what they ran and where they connected, and hold Claude Code back before it sends out your keys. Open source.">
 <meta property="og:image" content="https://lurch-mac.web.app/timeline.png">
 <meta property="og:url" content="https://lurch-mac.web.app/">
 <meta name="twitter:card" content="summary_large_image">
@@ -55,7 +55,7 @@ footer { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 24px;
   <div>
     <div class="name"><img src="icon.png" alt="">Lurch<nav><a href="#price">Price</a><a href="https://github.com/patrickcampb3ll/lurch">Source</a></nav></div>
     <h1>Your AI has hands. He watches them.</h1>
-    <p>Claude Code, Codex and Cursor run programs on your Mac while you look away. Lurch stands in the menu bar and sees what they ran, which of your secrets they went near, and where they connected. When something is wrong, he rings.</p>
+    <p>Claude Code, Codex and Cursor run programs on your Mac while you look away. Lurch stands in the menu bar and sees what they ran, which of your secrets they went near, and where they connected. If Claude Code wants to send out your keys, he can hold it back until you answer.</p>
     <div class="buy">
       <div><a class="get pay" href="https://paypal.me/patrickcampb3ll/19USD" target="_blank" rel="noopener">Sice it</a><span>Pay $19</span></div>
       <div><a class="get quiet" href="https://github.com/patrickcampb3ll/lurch/releases/latest/download/Lurch.dmg">I’m a brokey, moe</a><span>$0, no hard feelings</span></div>
@@ -63,8 +63,13 @@ footer { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 24px;
     <p class="paid" hidden>PayPal is open in the other tab. All paid up? <a href="https://github.com/patrickcampb3ll/lurch/releases/latest/download/Lurch.dmg">Let him in</a>.</p>
     <p class="small">A social experiment: the same app either way. This is a beta, for macOS 13 or later, Apple silicon and Intel. Notarized by Apple.</p>
   </div>
-  <img class="panel" src="alert.png" width="330" alt="Lurch's panel with a warning that Codex is reaching for your SSH keys">
+  <img class="panel" src="alert.png" width="330" alt="Lurch's panel: Claude Code wants to send out your SSH keys, and a web page probably told it to. The buttons are Allow Once and Refuse.">
 </div>
+<section>
+  <h2>A hand on the shoulder</h2>
+  <p>Switch on <b>Ask Me First</b>, and Claude Code must ask him before it acts. Ordinary work goes on. But when it wants to open your keys, send them away, or run code straight from the internet, it waits for your word. Say nothing, and the answer is no.</p>
+  <p>He also names who whispered to it: the page or file that most likely gave it the idea. And let him <b>Act on His Own</b>, and he won’t trouble you with the plain cases. A false password window or a fake piece of macOS is gone before you look up, and he tells you after.</p>
+</section>
 <section>
   <h2>He walks in their shadow</h2>
   <p>Claude Code, Codex, Cursor and Gemini don’t only talk. They run programs, on your Mac, with your permissions, and one poisoned web page can whisper new orders to them.</p>
@@ -102,7 +107,7 @@ footer { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 24px;
 </section>
 <section>
   <h2>What gets past him</h2>
-  <p>Lurch adds to the protection built into macOS and doesn’t replace it, so leave that on. He sees a program just after it starts and can’t block it beforehand. Unless one of your agents started it, one that lives for less than a second can slip by, and so can malware that behaves like an ordinary signed app. He doesn’t scan files or look inside web pages.</p>
+  <p>Lurch adds to the protection built into macOS and doesn’t replace it, so leave that on. Only Claude Code has been tried with Ask Me First so far, and a command that is disguised well enough gets past it. Everything else he sees just after it starts, and can’t block beforehand. Unless one of your agents started it, one that lives for less than a second can slip by, and so can malware that behaves like an ordinary signed app. He doesn’t scan files or look inside web pages.</p>
 </section>
 <section>
   <h2>He keeps your secrets</h2>
@@ -117,7 +122,7 @@ footer { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 24px;
     </div>
     <p class="paid" hidden>PayPal is open in the other tab. All paid up? <a href="https://github.com/patrickcampb3ll/lurch/releases/latest/download/Lurch.dmg">Let him in</a>.</p>
 </section>
-<footer>Lurch 0.9 · <a href="https://github.com/patrickcampb3ll/lurch/issues">Report a problem</a></footer>
+<footer>Lurch 0.11 · <a href="https://github.com/patrickcampb3ll/lurch/issues">Report a problem</a></footer>
 </main>
 <script>
 // Paying opens PayPal in a new tab. This page can't see whether it was paid, so it asks.

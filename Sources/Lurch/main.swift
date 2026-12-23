@@ -146,11 +146,14 @@ enum TestHooks {
         let v = NSHostingView(rootView: view)
         v.appearance = NSAppearance(named: .darkAqua)
         v.frame = CGRect(origin: .zero, size: v.fittingSize)
-        RunLoop.main.run(until: Date().addingTimeInterval(0.1))       // the panel measures itself first
-        v.frame = CGRect(origin: .zero, size: v.fittingSize)
         let w = NSWindow(contentRect: v.frame, styleMask: .borderless, backing: .buffered, defer: false)
         w.isReleasedWhenClosed = false
         w.contentView = v
+        for _ in 0..<3 {        // the panel measures itself, and then has another height
+            v.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+            w.setContentSize(v.fittingSize)
+        }
         v.layoutSubtreeIfNeeded()
         guard let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return }
         v.cacheDisplay(in: v.bounds, to: rep)

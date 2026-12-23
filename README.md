@@ -4,7 +4,7 @@
 
 A Mac menu bar app that watches every program that runs. He notices the ones that behave like malware, and the ones that wear your computer out, and offers to deal with them. He has no opinion about it either way.
 
-<img src="docs/images/panel-alert.png" width="330" alt="The panel: Google Chrome has grown very big, with Ignore and Restart Chrome buttons">
+<img src="docs/images/panel-alert.png" width="330" alt="The panel: Claude Code wants to send out your SSH keys, with Allow Once and Refuse buttons">
 
 ## Suspicious programs
 

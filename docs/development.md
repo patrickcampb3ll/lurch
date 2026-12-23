@@ -8,6 +8,7 @@ Needs Xcode 15 or later. There are no other dependencies.
     scripts/check-guard.sh      # harmless acted-out attacks, to see that each is noticed
     scripts/check-audit.sh      # network, extension and update alerts, with made-up facts
     scripts/check-admin.sh      # the admin agent, an impostor, and changed files
+    scripts/check-gate.sh       # an agent that asks first, tricked in several ways
     scripts/check-shadow.sh     # how many very short programs of an agent are seen
     scripts/release.sh          # signs, has Apple check it, and makes the disk image to share
     scripts/package.sh          # dist/Lurch-<version>.dmg for sharing
@@ -20,6 +21,7 @@ Set `SIGN_ID` to one of your own signing identities (`security find-identity -v 
 - `Sources/Lurch/Sentry.swift`: watches programs and startup items; its rules are in `LurchCore/Guard.swift`.
 - `Sources/Lurch/Auditor.swift`: the network, extensions and updates; its rules are in `LurchCore/Audit.swift`.
 - `Sources/Lurch/Door.swift`, `Office.swift`: the admin agent; its limits are in `LurchCore/Governance.swift`.
+- `Sources/Lurch/Gatekeeper.swift`: agents that ask first; its rules are in `LurchCore/Gate.swift`, and the search for a cause in `LurchCore/Trail.swift`.
 - `Sources/Lurch/Shadow.swift`: follows agents through process events.
 - `Sources/Lurch/TimelineView.swift`: the timeline's window; what it may hold is in `LurchCore/Timeline.swift`.
 - `Sources/Lurch/Engine.swift`: the loop, and what the buttons do.

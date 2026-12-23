@@ -5,6 +5,8 @@ import SwiftUI
 struct PanelView: View {
     @ObservedObject var engine: Engine
     @ObservedObject var office: Office
+    @ObservedObject var gate: Gatekeeper
+    @AppStorage("trail") private var trail = true
     @AppStorage("onHisOwn") private var onHisOwn = false
     @AppStorage("online") private var online = true
     @AppStorage("notify") private var notify = true
@@ -12,15 +14,19 @@ struct PanelView: View {
 
     private static let timeline = TimelineWindow()
 
-    init(engine: Engine) { self.engine = engine; office = engine.office }
+    init(engine: Engine) { self.engine = engine; office = engine.office; gate = engine.gate }
 
-    private let shown = 3       // more than this would run off the screen
+    private let shown = 3
+    @State private var height: CGFloat = 300
+    /// Longer than this, it scrolls.
+    private var most: CGFloat { min(460, (NSScreen.main?.visibleFrame.height ?? 800) - 220) }
 
     var body: some View {
         VStack(spacing: 0) {
             banner
-            VStack(alignment: .leading, spacing: 12) {
-                header
+            header.padding(EdgeInsets(top: 6, leading: 16, bottom: 12, trailing: 16))
+            ScrollView {
+              VStack(alignment: .leading, spacing: 12) {
                 ForEach(engine.issues.prefix(shown)) { IssueView(issue: $0, engine: engine, wish: office.wishes[$0.id]) }
                 if engine.issues.count > shown {
                     Text("and \(engine.issues.count - shown) more").font(.caption).foregroundStyle(Style.faint)
@@ -48,6 +54,7 @@ struct PanelView: View {
                 VStack(spacing: 8) {
                     programs
                     agents
+                    if !gate.on.isEmpty { row("hand.raised", "Ask me first", gate.on.sorted().joined(separator: ", ")) }
                     if let a = office.admin {
                         row("person.badge.key", "Admin agent", !office.logIsIntact ? "\(a.agent), log was changed" : a.agent + (office.alone ? ", small decisions" : ", asks first"))
                     }
@@ -77,7 +84,11 @@ struct PanelView: View {
                     }
                 }
             }
-            .padding(EdgeInsets(top: 6, leading: 16, bottom: 16, trailing: 16))
+              .padding(EdgeInsets(top: 0, leading: 16, bottom: 16, trailing: 16))
+              .background(GeometryReader { g in Color.clear.preference(key: Height.self, value: g.size.height) })
+            }
+            .frame(height: min(height, most))
+            .onPreferenceChange(Height.self) { height = $0 }
         }
         .frame(width: 330)
         .foregroundStyle(Style.text)
@@ -111,6 +122,13 @@ struct PanelView: View {
                 Toggle("Look Up Updates Online", isOn: $online)
                 Divider()
                 Button("What Your Agents Did…") { Self.timeline.show(engine.chronicle) }
+                Menu("Ask Me First") {
+                    ForEach(gate.choices, id: \.agent) { p in
+                        Toggle(p.agent, isOn: Binding(get: { gate.on.contains(p.agent) }, set: { engine.say(gate.set(p.agent, $0)) }))
+                    }
+                    Divider()
+                    Toggle("Look for the Cause in Its Session", isOn: $trail)
+                }
                 Menu("Admin Agent") {
                     Button(office.admin == nil ? "✓ None" : "None") { office.appoint(nil) }.disabled(office.admin == nil)
                     ForEach(choices, id: \.agent) { a in
@@ -195,6 +213,11 @@ struct PanelView: View {
             Text(value).foregroundStyle(Style.faint).monospacedDigit().lineLimit(1)
         }
     }
+}
+
+private struct Height: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
 struct IssueView: View {

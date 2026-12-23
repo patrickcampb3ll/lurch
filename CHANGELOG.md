@@ -1,5 +1,12 @@
 # Changes
 
+## 0.10
+
+- Ask Me First: Claude Code and Codex can ask Lurch before they act. Ordinary work goes on; sending or opening your secrets, running code straight from the internet, and meddling with Lurch wait for your answer. Off until you switch it on in the gear menu.
+- Lurch tells you when an agent's question to him is taken out of its settings.
+- Alerts name the likely cause: the page or file the agent read just before, found in its own session record on this Mac.
+- A long panel scrolls.
+
 ## 0.9
 
 - Warns when an agent goes near a secret and a program it started then contacts a place that agent has never been: the shape of a theft.

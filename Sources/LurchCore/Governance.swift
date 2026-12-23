@@ -39,7 +39,7 @@ public enum Governance {
     public static func judge(_ action: Action, _ f: Finding, by admin: Admin, alone: Bool, doneToday: Int) -> Verdict {
         guard action == .allow || action == .stopIt else { return .no("Only allow and stop can be asked for.") }
         // Nobody judges their own work.
-        if f.agent == admin.agent || f.key.hasPrefix("agentSecrets|\(admin.agent)|") || f.kind == .agentTool || f.kind == .memory {
+        if f.agent == admin.agent || f.key.hasPrefix("agentSecrets|\(admin.agent)|") || [.agentTool, .memory, .held, .gateGone].contains(f.kind) {
             return .no("This is about you or about Lurch himself. Only the user decides it.")
         }
         if !alone { return .ask("The user decides everything for now.") }

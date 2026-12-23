@@ -51,7 +51,13 @@ alone() {   # what he does on his own
     old=$(main_pid c2)
     stopped own
     start own c2 -onHisOwn YES -testFast YES -settle 0 -appShare 9 -pretendAway 9999
-    sleep 32
+    for _ in $(seq 55); do
+        pmset -g assertions | grep -q "(Google Chrome" && playing=$((playing + 1))
+        grep -q 'while you were away' "$T/own/history.jsonl" && grep -q 'Restarted Chrome with' "$T/own/history.jsonl" && break
+        sleep 1
+    done
+    sleep 3
+    [ -n "$playing" ] && echo "      note: a Chrome kept the Mac awake (playing or in a call) for $playing of those looks, and he waits for that"
     want own 'while you were away' "nobody here: he stops it"
     count own 'Restarted Chrome with your tabs' 1 "and restarts an old Chrome, once"
     [ -n "$(main_pid c2)" ] && [ "$(main_pid c2)" != "$old" ]; result $? "with a new process"

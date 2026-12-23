@@ -42,6 +42,7 @@ final class Sentry {
     private var makers: [String: (stamp: String, maker: Maker, team: String?)] = [:]
     private var reported: Set<String> = []
     private var workChanged = false
+    private var approvals: [(agent: String, look: Look, at: Date)] = []
     private var startupIssues: [String: (item: StartupItem, key: String)] = [:]     // by plist
     private var helpers: Set<String> = []
     private var work: [String: [String: Int]] = [:]      // by agent, then program
@@ -88,26 +89,61 @@ final class Sentry {
         }
     }
 
-    /// Which agent a program belongs to: the nearest one above it. Not for the main thread.
-    func caller(_ pid: Int32) -> Caller {
+    /// What Lurch thinks of something an agent asks to do. Not for the main thread.
+    func consider(_ ask: Ask, own: String, pid: Int32, named: String) -> (found: Finding?, look: Look, agent: String, session: String) {
         queue.sync {
-            let all = Dictionary(Self.list().map { ($0.id.pid, $0) }, uniquingKeysWith: { a, _ in a })
-            var next = all[pid], steps = 0
-            while let p = next, p.id.pid > 1, steps < 30 {
-                let path = Self.path(p.id.pid)
-                let (maker, team) = self.maker(p.id.pid, path)
-                let program = Program(id: p.id, ppid: p.ppid, group: p.group, path: path, arguments: Self.arguments(p.id.pid), maker: maker, team: team)
-                if let a = Agents.name(of: program) {
-                    let signed = Governance.candidate(program) != nil
-                    return Caller(agent: a, team: signed ? team : nil, maker: signed ? maker : .unverified)
-                }
-                next = all[p.ppid]
-                steps += 1
-            }
-            return Caller(agent: nil, team: nil, maker: .unknown)
+            let above = self.above(pid), now = Date()
+            let agent = above.flatMap(Agents.name) ?? "An AI agent", session = above?.id.key ?? named
+            let look = Look(ask, agent: agent, home: agentHome, own: own)
+            let f = Gate.judge(look, agent: agent, near: contacts.near(session, now: now), isNew: { contacts.isNew($0, agent: agent, now: now) })
+            return (f, look, agent, session)
         }
     }
 
+    /// The user let it pass, so the same thing isn't an alert once it happens.
+    func approved(_ look: Look, agent: String, session: String) {
+        queue.async {
+            let now = Date()
+            if let what = look.secret { self.contacts.touched(what, session: session, now: now) }
+            self.approvals = self.approvals.filter { now.timeIntervalSince($0.at) < 600 }
+            self.approvals.append((agent, look, now))
+        }
+    }
+    private func isApproved(_ f: Finding) -> Bool {
+        approvals.contains { a in
+            guard a.agent == f.agent, Date().timeIntervalSince(a.at) < 600 else { return false }
+            switch f.kind {
+            case .agentSecrets: return a.look.secret.map { f.key.hasSuffix("|\($0)") } ?? false
+            case .agentTheft: return a.look.sender != nil && f.needles.allSatisfy(a.look.sites.contains)
+            case .downloadAndRun: return a.look.runsUnsaved != nil
+            default: return false
+            }
+        }
+    }
+
+    /// The nearest agent above a program.
+    private func above(_ pid: Int32) -> Program? {
+        let all = Dictionary(Self.list().map { ($0.id.pid, $0) }, uniquingKeysWith: { a, _ in a })
+        var next = all[pid], steps = 0
+        while let p = next, p.id.pid > 1, steps < 30 {
+            let path = Self.path(p.id.pid)
+            let (maker, team) = self.maker(p.id.pid, path)
+            let program = Program(id: p.id, ppid: p.ppid, group: p.group, path: path, arguments: Self.arguments(p.id.pid), maker: maker, team: team)
+            if Agents.name(of: program) != nil { return program }
+            next = all[p.ppid]
+            steps += 1
+        }
+        return nil
+    }
+
+    /// Which agent a program belongs to: the nearest one above it. Not for the main thread.
+    func caller(_ pid: Int32) -> Caller {
+        queue.sync {
+            guard let p = above(pid), let a = Agents.name(of: p) else { return Caller(agent: nil, team: nil, maker: .unknown) }
+            let signed = Governance.candidate(p) != nil
+            return Caller(agent: a, team: signed ? p.team : nil, maker: signed ? p.maker : .unverified)
+        }
+    }
     /// Ends the program and everything it started. Calls back on the main thread.
     func stop(_ id: ProcID, name: String, done: @escaping (String) -> Void) {
         queue.async {
@@ -248,7 +284,7 @@ final class Sentry {
     private func report(_ f: Finding, _ id: ProcID?, _ show: String, _ agent: String? = nil) {
         var f = f
         f.agent = agent
-        guard !state.allowed.contains(f.key), reported.insert(f.key).inserted else { return }
+        guard !state.allowed.contains(f.key), !isApproved(f), reported.insert(f.key).inserted else { return }
         DispatchQueue.main.async { self.onFinding?(f, id, show) }
     }
 
@@ -308,6 +344,7 @@ final class Sentry {
         if kept.count != known.count { state.tools = kept; save() }
     }
 
+    private static let ownHook = AgentTool.mark(ofHook: Gatekeeper.command)
     private func agentTools() -> [AgentTool] {
         [("/.claude.json", "Claude Code"), ("/.claude/settings.json", "Claude Code"), ("/.cursor/mcp.json", "Cursor"),
          ("/.gemini/settings.json", "Gemini"), ("/Library/Application Support/Claude/claude_desktop_config.json", "Claude"),
@@ -323,6 +360,7 @@ final class Sentry {
                 else if let j = try? JSONSerialization.jsonObject(with: data) as? [String: Any] { tools = AgentTool.read(json: j, agent: agent, file: path) }
                 else { return before?.tools ?? [] }      // half written: look again next time
             }
+            tools.removeAll { $0.mark == Self.ownHook }     // Lurch's question, which he looks after himself
             toolFiles[path] = (at, tools)
             return tools
         }

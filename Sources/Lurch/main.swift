@@ -57,7 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private static let buttonSets: [[Action]] = [
         [.restartChrome, .stopTab, .ignore], [.stopTab, .ignore], [.restartChrome, .ignore],
         [.ignore],
-        [.stopIt, .allow, .showInFinder], [.showInFinder, .allow],
+        [.stopIt, .allow, .showInFinder], [.showInFinder, .allow], [.allowOnce, .refuse], [.allow, .putBack],
         [.allow], [.allow, .showMe], [.ignore, .showMe],
         [.activityMonitor, .quitApp, .ignore], [.activityMonitor, .ignore],
     ]
@@ -117,6 +117,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 enum TestHooks {
     static func start(_ engine: Engine) {
         let d = UserDefaults.standard
+        if Gatekeeper.testFolder != nil, let a = d.string(forKey: "gateOn") { NSLog("gate: \(engine.gate.set(a, true) ?? "no")") }
         // Only in a test: anyone can start the app with arguments.
         if let own = d.string(forKey: "supportDir").map({ ($0 as NSString).deletingLastPathComponent }), let wanted = d.string(forKey: "autoAction").flatMap(Action.init(rawValue:)) {
             Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
@@ -144,6 +145,8 @@ enum TestHooks {
         let v = NSHostingView(rootView: view)
         v.appearance = NSAppearance(named: .darkAqua)
         v.frame = CGRect(origin: .zero, size: v.fittingSize)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))       // the panel measures itself first
+        v.frame = CGRect(origin: .zero, size: v.fittingSize)
         let w = NSWindow(contentRect: v.frame, styleMask: .borderless, backing: .buffered, defer: false)
         w.isReleasedWhenClosed = false
         w.contentView = v
@@ -157,6 +160,8 @@ enum TestHooks {
 if CommandLine.arguments.count > 1, CommandLine.arguments[1] == "ctl" {
     exit(Door.knock(Array(CommandLine.arguments.dropFirst(2).prefix { $0 != "-supportDir" })))
 }
+
+if CommandLine.arguments.count > 1, CommandLine.arguments[1] == "gate" { exit(Gatekeeper.ask()) }
 
 if let path = UserDefaults.standard.string(forKey: "renderIcon") {
     MainActor.assumeIsolated {

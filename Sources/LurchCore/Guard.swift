@@ -33,6 +33,7 @@ public struct Finding: Equatable {
     public enum Kind: String, Codable {
         case tampered, impostor, oddPlace, browserLaunch, passwordTrap, passwordTheft, downloadAndRun, startup
         case agentSecrets, agentTool, agentTheft, memory
+        case held, gateGone
         case intercepted, certificate, proxy, router, dns, hosts, extensions, update, protection
 
         /// About one program, and not about how the Mac is set up.
@@ -50,13 +51,17 @@ public struct Finding: Equatable {
     /// Allowing one finding allows the same thing again, and nothing else.
     public let key: String
     public var agent: String?           // the AI agent that started the program
+    public var needles: [String] = []   // names to look for in its session
     public init(kind: Kind, program: String, title: String, body: String, advice: String, key: String) {
         self.kind = kind; self.program = program; self.title = title; self.body = body; self.advice = advice; self.key = key
     }
 
+    /// Something an agent started, so its session may say why.
+    public var isAnAgentsDoing: Bool { agent != nil && [.agentSecrets, .agentTheft, .downloadAndRun].contains(kind) }
+
     public func adding(_ more: String) -> Finding {
         var f = Finding(kind: kind, program: program, title: title, body: body + " " + more, advice: advice, key: key)
-        f.agent = agent
+        (f.agent, f.needles) = (agent, needles)
         return f
     }
 }

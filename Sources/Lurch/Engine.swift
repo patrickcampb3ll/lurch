@@ -38,6 +38,7 @@ final class Engine: ObservableObject {
     private let door = Door()
     let office: Office
     let chronicle: Chronicle
+    let gate: Gatekeeper
     var onWish: ((String, String, Issue) -> Void)?
     private let queue = DispatchQueue(label: "watch")
     private let cpu: CPUWatch
@@ -64,7 +65,7 @@ final class Engine: ObservableObject {
     init() {
         let d = UserDefaults.standard
         d.register(defaults: ["every": 30.0, "window": 180.0, "cpuLimit": 50.0, "appShare": 0.5,
-                              "settle": 600.0, "onHisOwn": d.bool(forKey: "dailyRestart"), "notify": true, "online": true])     // dailyRestart: 0.1
+                              "settle": 600.0, "onHisOwn": d.bool(forKey: "dailyRestart"), "notify": true, "online": true, "trail": true])     // dailyRestart: 0.1
         var rules = CPUWatch.Rules()
         rules.every = max(1, d.double(forKey: "every"))
         rules.window = d.double(forKey: "window")
@@ -85,6 +86,7 @@ final class Engine: ObservableObject {
                 .appendingPathComponent("Lurch")
         sentry = Sentry(folder: folder)
         auditor = Auditor(folder: folder)
+        gate = Gatekeeper(folder: folder, sentry: sentry)
         office = Office(folder: folder)
         chronicle = Chronicle(folder: folder)
         history = History(file: folder.appendingPathComponent("history.jsonl"))
@@ -126,19 +128,38 @@ final class Engine: ObservableObject {
             office.check()
             let changed = chronicle.putBack()
             chronicle.save()
-            if office.putBack() || changed || (was && !office.logIsIntact) { meddled() }
+            gate.check()
+            if office.putBack() || gate.putBack() || changed || (was && !office.logIsIntact) { meddled() }
         }
         door.open { [weak self] words, pid in
             guard let self else { return ["error": "Lurch is closing."] }
             let who = sentry.caller(pid)        // before the main thread: this can take a moment
             return DispatchQueue.main.sync { self.answer(words, from: who) }
-        }
-        sentry.onFinding = { [weak self] f, id, show in
-            let issue = Issue(id: f.key, alert: .security(f), proc: id, appPath: nil,
-                              name: f.kind == .agentTool ? "AI agent" : (f.program as NSString).lastPathComponent, finding: f, show: show)
+        } gate: { [weak self] ask, pid in self?.gate.answer(ask, pid: pid) ?? [:] }
+        let raise: (Finding) -> Void = { [weak self] f in
+            let issue = Issue(id: f.key, alert: .security(f), proc: nil, appPath: nil, name: f.agent ?? "AI agent", finding: f)
             self?.queue.async { self?.post(issue, kind: "security", detail: f.title, news: true) }
         }
+        gate.onHold = raise
+        gate.onMissing = raise
+        gate.onOver = gone
+        sentry.onFinding = { [weak self] f, id, show in
+            guard let self else { return }
+            guard let agent = f.agent, f.isAnAgentsDoing, UserDefaults.standard.bool(forKey: "trail"), Gatekeeper.mayTouchAgents else { return report(f, id, show) }
+            DispatchQueue.global(qos: .utility).async {
+                // Which session it was isn't certain here, so a guess is only made when there is just one.
+                let all = Trail.sessions(of: agent, home: Gatekeeper.home).prefix(4).compactMap { Trail.read($0, home: Gatekeeper.home) }
+                let cause = all.lazy.compactMap { $0.cause(f.needles, now: Date(), guess: all.count == 1) }.first
+                self.report(cause.map(f.adding) ?? f, id, show)
+            }
+        }
         sentry.start()
+    }
+
+    private func report(_ f: Finding, _ id: ProcID?, _ show: String) {
+        let issue = Issue(id: f.key, alert: .security(f), proc: id, appPath: nil,
+                          name: f.kind == .agentTool ? "AI agent" : (f.program as NSString).lastPathComponent, finding: f, show: show)
+        queue.async { self.post(issue, kind: "security", detail: f.title, news: true) }
     }
 
     private func answer(_ words: [String], from who: Caller) -> [String: Any] {
@@ -329,7 +350,9 @@ final class Engine: ObservableObject {
         let worst = history.worst()
         DispatchQueue.main.async {
             self.issues.removeAll { $0.id == issue.id }
-            self.issues.insert(issue, at: 0)
+            // Someone who waits for an answer comes first.
+            let first = issue.finding?.kind == .held ? 0 : self.issues.prefix { $0.finding?.kind == .held }.count
+            self.issues.insert(issue, at: first)
             self.worst = worst
             if news { self.onIssue?(issue) }
         }
@@ -397,6 +420,12 @@ final class Engine: ObservableObject {
         case .allow:
             if let f = issue.finding { allow(f) }
             finish(issue, action, "I won't mention that again.")
+        case .allowOnce, .refuse:
+            gate.decide(issueID, action == .allowOnce)
+            finish(issue, action, action == .allowOnce ? "I let it pass." : "I refused it.")
+        case .putBack:
+            guard let a = issue.finding?.agent else { return }
+            finish(issue, action, gate.set(a, true))
         case .showMe:
             issue.finding.map(Self.showSettings)
         case .showInFinder:
@@ -412,6 +441,7 @@ final class Engine: ObservableObject {
 
     private func allow(_ f: Finding) {
         if f.kind == .memory { return }
+        if f.kind == .gateGone { if let a = f.agent { gate.accept(a, false) }; return }
         f.kind.isAboutAProgram ? sentry.allow(f) : auditor.allow(f)
     }
 
@@ -460,5 +490,6 @@ final class Engine: ObservableObject {
         }
     }
 
+    func say(_ s: String?) { message = s }
     func clearMessage() { if !working { message = nil } }
 }

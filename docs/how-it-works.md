@@ -24,6 +24,10 @@ Blocking programs before they run needs Apple's Endpoint Security permission, wh
 
 `Contacts.swift` remembers where each agent has been, for 30 days. An alert needs all of these: the same running agent went near a secret in the last ten minutes, a program it started (not the agent itself, which always talks to its maker) reaches a place, and that agent has never been there. Neighbouring addresses count as one place. `Sentry.connections` reads the open connections of agents' programs once a second, and twice in the first third of a second.
 
+`Gate.swift` judges an action before it happens. The agent runs `Lurch gate` (a `PreToolUse` hook), which passes the question through Lurch's socket and prints a refusal or nothing; it never prints an approval, so the agent's own rules still count. `Look` reads a shell command the way a shell would: quotes, pipes, `$()`, here-documents, `cd`, `bash -c`. It can't follow variables put together at run time, encoded text, or a script written earlier. `Gatekeeper.swift` holds what waits. The waiting side asks every 0.3 seconds, and a question nobody asks about for five seconds is dropped. If Lurch isn't running the action goes on; if he is closed while one waits, it is refused.
+
+`Trail.swift` looks for the cause: something the agent read in its session that names the same secret or site, or gives orders to AI agents. It opens only files in the agents' own session folders, and only the last 3 MB.
+
 Tools (MCP servers) and hooks are read from the settings files of Claude, Claude Code, Codex, Cursor and Gemini. Those present at the first look count as known.
 
 ## The admin agent

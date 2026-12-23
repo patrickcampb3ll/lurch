@@ -10,6 +10,9 @@ public enum Action: String {
     case stopIt = "Stop It"
     case showInFinder = "Show in Finder"
     case showMe = "Show Me"
+    case allowOnce = "Allow Once"
+    case refuse = "Refuse"
+    case putBack = "Put It Back"
 }
 
 public enum Culprit: Equatable {
@@ -73,6 +76,8 @@ public struct Alert {
     static func actions(_ f: Finding) -> [Action] {
         switch f.kind {
         case .startup, .agentTool: return [.allow, .showInFinder]
+        case .held: return [.allowOnce, .refuse]
+        case .gateGone: return [.allow, .putBack]
         case .memory, .intercepted, .router, .hosts, .extensions: return [.allow]
         case .certificate, .proxy, .dns, .protection: return [.allow, .showMe]
         case .update: return f.program == "Google Chrome" ? [.ignore, .restartChrome] : [.ignore, .showMe]

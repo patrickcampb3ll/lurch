@@ -49,7 +49,7 @@ public enum Agents {
         var what = args.lazy.compactMap { secret($0, home: home) }.first
         if p.name == "security", let verb = args.first, verb.hasPrefix("find-"), verb.hasSuffix("-password"), args.contains("-w") || args.contains("-g") {
             // Agents keep their own sign-in in the keychain.
-            let own = agent.split(separator: " ")[0].lowercased()
+            let own = agent.split(separator: " ").first?.lowercased() ?? "nobody"
             if !args.contains(where: { $0.lowercased().contains(own) }) { what = "a password in your keychain" }
         }
         return what
@@ -58,11 +58,13 @@ public enum Agents {
     public static func check(_ p: Program, agent: String, home: String) -> Finding? {
         guard let what = touched(p, agent: agent, home: home) else { return nil }
         let sends = ["curl", "wget", "nc", "ncat", "scp", "sftp", "rsync"].contains(p.name)
-        return Finding(kind: .agentSecrets, program: p.path,
+        var f = Finding(kind: .agentSecrets, program: p.path,
             title: sends ? "\(agent) may be sending out \(what)" : "\(agent) is reaching for \(what)",
             body: "It started \(p.name), which was pointed at \(what).",
             advice: "If you asked for this, choose Allow. If not, a web page or file may have tricked it: choose Stop It, end the agent's session, and replace those keys or passwords.",
             key: "agentSecrets|\(agent)|\(p.name)|\(what)")
+        f.needles = Deed.sites(p.name, Array(p.arguments.dropFirst())) + p.arguments.compactMap { a in secret(a, home: home).map { _ in a.split(separator: "/").suffix(2).joined(separator: "/") } }
+        return f
     }
 }
 
@@ -75,6 +77,8 @@ public struct AgentTool: Codable, Equatable {
     public var mark: String         // changes when anything about it changes
     public var id: String { "\(file)|\(name)" }
 
+    /// The mark a hook with this command has.
+    public static func mark(ofHook command: String) -> String { mark(command) }
     static func mark(_ x: Any) -> String {
         let d = (try? JSONSerialization.data(withJSONObject: x, options: [.sortedKeys, .fragmentsAllowed])) ?? Data()
         return SHA256.hash(data: d).prefix(8).map { String(format: "%02x", $0) }.joined()

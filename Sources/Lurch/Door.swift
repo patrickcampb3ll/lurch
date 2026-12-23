@@ -53,7 +53,7 @@ final class Door {
     }
 
     /// Answers one caller at a time. `answer` is called off the main thread.
-    func open(_ answer: @escaping (_ words: [String], _ pid: Int32) -> [String: Any]) {
+    func open(_ answer: @escaping (_ words: [String], _ pid: Int32) -> [String: Any], gate: @escaping (_ ask: [String: Any], _ pid: Int32) -> [String: Any]) {
         let path = Self.path
         try? FileManager.default.createDirectory(atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
         guard let a = Self.address(path) else { return NSLog("door: the path is too long") }
@@ -66,7 +66,7 @@ final class Door {
         if lstat(path, &info) == 0, info.st_mode & S_IFMT == S_IFSOCK { rename(path, path + ".old") }
         let s = socket(AF_UNIX, SOCK_STREAM, 0)
         let old = umask(0o177)
-        let ok = Self.with(a) { bind(s, $0, $1) } == 0 && listen(s, 8) == 0
+        let ok = Self.with(a) { bind(s, $0, $1) } == 0 && listen(s, 64) == 0
         umask(old)
         guard ok else { return NSLog("door: \(String(cString: strerror(errno)))") }
         Thread.detachNewThread {
@@ -76,12 +76,22 @@ final class Door {
                 Self.patience(c, 3)
                 var pid: Int32 = 0, size = socklen_t(MemoryLayout<Int32>.size)
                 getsockopt(c, SOL_LOCAL, LOCAL_PEERPID, &pid, &size)
-                let words = (try? JSONSerialization.jsonObject(with: Self.receive(c, limit: 8192))) as? [String]
-                let reply = words.map { answer($0, pid) } ?? ["error": "Not understood."]
+                let said = try? JSONSerialization.jsonObject(with: Self.receive(c, limit: 1 << 22))
+                let reply = (said as? [String]).map { answer($0, pid) } ?? (said as? [String: Any]).map { gate($0, pid) } ?? ["error": "Not understood."]
                 Self.send(c, (try? JSONSerialization.data(withJSONObject: reply, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])) ?? Data())
                 close(c)
             }
         }
+    }
+
+    /// One question and its answer, or nil when he isn't there.
+    static func exchange(_ x: Any) -> [String: Any]? {
+        let s = socket(AF_UNIX, SOCK_STREAM, 0)
+        defer { close(s) }
+        patience(s, 10)
+        guard let a = address(path), with(a, { connect(s, $0, $1) }) == 0, let d = try? JSONSerialization.data(withJSONObject: x) else { return nil }
+        send(s, d)
+        return (try? JSONSerialization.jsonObject(with: receive(s, limit: 1 << 20))) as? [String: Any]
     }
 
     static let help = """

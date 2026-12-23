@@ -139,6 +139,7 @@ enum TestHooks {
                 case "thaw": engine.freezer.thaw()
                 case "undo": if let c = engine.keeper.copies.last(where: { $0.agent != nil }) { engine.keeper.goBack(to: c) }
                 case "clear": engine.say(nil)
+                case "check": engine.checkForUpdates()
                 case "quit": NSApp.terminate(nil)
                 default: if w.hasPrefix("update ") { engine.update(to: String(w.dropFirst(7))) }
                 }

@@ -522,6 +522,11 @@ final class Engine: ObservableObject {
         if let u = URL(string: "x-apple.systempreferences:" + page) { NSWorkspace.shared.open(u) }
     }
 
+    func checkForUpdates() {
+        say("Checking…")
+        auditor.check { [weak self] in self?.say($0) }
+    }
+
     func freeze() {
         freezer.freeze { [weak self] n in self?.say(n == 0 ? "No agents are running." : nil) }
     }

@@ -86,8 +86,10 @@ try "one signed by someone else" "$T/own.dmg" 0.12 "signed"
 try "an older one that says it is new" dist/Lurch-0.12.dmg 0.14 "another version"
 head -c 300000 dist/Lurch-0.12.dmg > "$T/half.dmg"; try "half a download" "$T/half.dmg" 0.12 "damaged"
 order "$T/u" quit; sleep 1
-lurch "$old" "$T/u2"; order "$T/u2" "update 0.12"; until_ '[ "$(version)" = 0.12 ]' 160
-ok "downloads the real one and changes places with it" '[ "$(version)" = 0.12 ] && codesign --verify --strict "$old" && spctl --assess --type execute "$old" 2>/dev/null'
+# The whole way, as a user does it: Check for Updates, then the button.
+lurch "$old" "$T/u2" -auditFacts live -autoAction Update; order "$T/u2" check; until_ '[ "$(version)" != 0.11 ]' 160
+ok "Check for Updates finds the newest, and Update fetches it and changes places" 'grep -q "newer Lurch" "$T/u2/history.jsonl" && [ "$(version)" != 0.11 ] && codesign --verify --strict "$old" && spctl --assess --type execute "$old" 2>/dev/null'
+echo "        now $(version)"
 ok "and the new one opens by itself" 'until_ "pgrep -f \"$old/Contents/MacOS/Lurch.*-supportDir $T/u2\" >/dev/null"'
 sleep 1; ok "nothing is left beside it" '[ "$(ls -A "$T/apps")" = Lurch.app ] && ! mount | grep -q "$T"'
 exit $fails

@@ -35,7 +35,7 @@ final class Auditor: NSObject, URLSessionDelegate {
     private var ticks = 0
     private var last: NetworkFacts.Router?
     private var probed: NetworkFacts.Router?
-    private var askedAt = 0.0
+    private var asked: [Bulletin.List: TimeInterval] = [:]
     private var interceptor: String?
     private var current: [String: [Finding]] = [:]      // by part
     private var shown: Set<String> = []
@@ -104,10 +104,7 @@ final class Auditor: NSObject, URLSessionDelegate {
         summary.network = now.router == nil ? "Not connected" : "Nothing odd"
 
         let time = Date().timeIntervalSince1970
-        if online, now.router != nil, time - state.bulletin.at > 86400, time - askedAt > 3600 {
-            askedAt = time
-            download()
-        }
+        if online, now.router != nil { download(state.bulletin.due(now: time, asked: asked)) }
     }
 
     private func lookAtExtensions() {
@@ -226,33 +223,48 @@ final class Auditor: NSObject, URLSessionDelegate {
     private static let lurchList = "https://api.github.com/repos/patrickcampb3ll/lurch/releases/latest"
     private static let attackList = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
 
-    private func get(_ address: String, _ then: @escaping (Data) -> Void) {
-        guard let url = URL(string: address) else { return }
+    private func get(_ address: String, _ then: @escaping (Data?) -> Void) {
+        guard let url = URL(string: address) else { return then(nil) }
         session.dataTask(with: url) { data, reply, error in
             guard let data, (reply as? HTTPURLResponse)?.statusCode == 200 else {
-                return NSLog("list not downloaded: \(url.host ?? "") \(error?.localizedDescription ?? "")")
+                NSLog("list not downloaded: \(url.host ?? "") \(error?.localizedDescription ?? "")")
+                return self.queue.async { then(nil) }
             }
             self.queue.async { then(data) }
         }.resume()
     }
 
     /// Public lists, the same for everyone. Nothing about this Mac is sent.
-    private func download() {
-        func got(_ change: (inout Bulletin) -> Void) {
-            change(&state.bulletin)
-            state.bulletin.at = Date().timeIntervalSince1970
-            save()
-            lookAtSystem()
-            publish()
+    private func download(_ lists: [Bulletin.List], done: @escaping () -> Void = {}) {
+        guard !lists.isEmpty else { return done() }
+        var left = lists.count
+        for l in lists {
+            let now = Date()
+            asked[l] = now.timeIntervalSince1970
+            let address = switch l { case .chrome: Self.chromeList; case .lurch: Self.lurchList; case .macOS: Self.appleList; case .attacks: Self.attackList }
+            get(address) { [self] d in
+                if let d, state.bulletin.read(l, d, now: now) {
+                    save()
+                    lookAtSystem()
+                    publish()
+                }
+                left -= 1
+                if left == 0 { done() }
+            }
         }
-        get(Self.chromeList) { d in if let v = Bulletin.chromeVersion(d) { got { $0.chrome = v } } }
-        get(Self.lurchList) { d in if let v = Bulletin.lurchVersion(d) { got { $0.lurch = v } } }
-        get(Self.appleList) { d in
-            let v = Bulletin.macOSVersions(d)
-            if !v.isEmpty { got { $0.macOS = v } }
-        }
-        get(Self.attackList) { d in
-            if let a = Bulletin.attacked(d, now: Date()) { got { ($0.attackedChrome, $0.attackedApple) = a } }
+    }
+
+    /// Asked for by the user, so also when it is turned off, and for a new Lurch that was ignored before.
+    func check(done: @escaping (String) -> Void) {
+        queue.async { [self] in
+            state.allowed = state.allowed.filter { !$0.hasPrefix("lurch|") }
+            let before = state.bulletin.arrived?[Bulletin.List.lurch.rawValue]
+            download(Bulletin.List.allCases) { [self] in
+                let mine = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "", new = state.bulletin.lurch
+                let text = state.bulletin.arrived?[Bulletin.List.lurch.rawValue] == before ? "I couldn't find out. Try again later."
+                    : new.flatMap(Version.init).flatMap { n in Version(mine).map { $0 < n } } == true ? "Lurch \(new ?? "") is out." : "Lurch \(mine) is the newest."
+                DispatchQueue.main.async { done(text) }
+            }
         }
     }
 

@@ -53,6 +53,15 @@ final class AuditTests: XCTestCase {
         XCTAssertNil(Bulletin.chromeVersion(Data("<html>".utf8)))
         XCTAssertEqual(Bulletin.lurchVersion(Data(#"{"tag_name":"v0.7"}"#.utf8)), "0.7")
         XCTAssertNil(Bulletin.lurchVersion(Data(#"{"tag_name":"v0.7; rm"}"#.utf8)))
+        // One that doesn't come is asked for again after an hour, while the others wait a day.
+        var kept = Bulletin(); let start = 1_800_000_000.0
+        XCTAssertEqual(kept.due(now: start, asked: [:]).count, 4)
+        for l in [Bulletin.List.chrome, .macOS, .attacks] { kept.came(l, now: start) }
+        XCTAssertFalse(kept.read(.lurch, Data("busy".utf8), now: Date(timeIntervalSince1970: start)))
+        let asked = Dictionary(uniqueKeysWithValues: Bulletin.List.allCases.map { ($0, start) })
+        XCTAssertEqual(kept.due(now: start + 1800, asked: asked), []); XCTAssertEqual(kept.due(now: start + 3700, asked: asked), [.lurch])
+        XCTAssertTrue(kept.read(.lurch, Data(#"{"tag_name":"v0.7"}"#.utf8), now: Date(timeIntervalSince1970: start + 3700)))
+        XCTAssertEqual(kept.due(now: start + 80000, asked: [:]), []); XCTAssertEqual(kept.due(now: start + 87000, asked: [:]), [.chrome, .macOS, .attacks])
         let apple = #"{"PublicAssetSets":{"iOS":[],"macOS":[{"ProductVersion":"15.8.5"},{"ProductVersion":"15.7"},{"ProductVersion":"27.3.1"}]}}"#
         XCTAssertEqual(Bulletin.macOSVersions(Data(apple.utf8)), ["15": "15.8.5", "27": "27.3.1"])
         let kev = #"{"vulnerabilities":[{"cveID":"CVE-2024-1","vendorProject":"Google","product":"Chromium","dateAdded":"2026-12-16"},{"cveID":"CVE-2026-2","vendorProject":"Apple","product":"Multiple Products","dateAdded":"2026-12-16"}]}"#

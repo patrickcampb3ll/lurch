@@ -128,7 +128,7 @@ He tells you when a new extension can read every page, when one gains powers aft
 
 Once a day he compares your Chrome and macOS with the newest versions, and with the public list of flaws that attackers are using. Nobody can warn about a flaw that is still unknown, but being up to date the day a fix comes out closes most of the gap. He also tells you when Gatekeeper, System Integrity Protection or automatic security updates are off.
 
-**Update** beside "There is a newer Lurch" downloads the new version from GitHub, checks that it was signed by Lurch's maker and checked by Apple, and that it really is newer. Then the two change places, the old one goes to the Trash, and the new one opens. If anything is wrong, the old one stays.
+**Check for Updates** in the gear menu looks right away, also when **Look Up Updates Online** is off. **Update** beside "There is a newer Lurch" downloads the new version from GitHub, checks that it was signed by Lurch's maker and checked by Apple, and that it really is newer. Then the two change places, the old one goes to the Trash, and the new one opens. If anything is wrong, the old one stays.
 
 ## What wears the Mac out
 

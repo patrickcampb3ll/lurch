@@ -135,6 +135,7 @@ struct PanelView: View {
                 Toggle("Act on His Own", isOn: $onHisOwn)
                 Toggle("Watch for Scams", isOn: $scams)
                 Toggle("Look Up Updates Online", isOn: $online)
+                Button("Check for Updates") { engine.checkForUpdates() }.disabled(engine.working)
                 Divider()
                 if freezer.frozen.isEmpty { Button("Freeze All Agents") { engine.freeze() } } else { Button("Let All Agents Go On") { freezer.thaw() } }
                 Button("What Your Agents Did…") { Self.timeline.show(engine.chronicle) }

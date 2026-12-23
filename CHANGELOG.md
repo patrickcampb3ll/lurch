@@ -1,5 +1,10 @@
 # Changes
 
+## 0.15
+
+- **Check for Updates** in the gear menu looks for a newer Lurch right away.
+- When one of the public lists doesn't answer, he asks for that one again within the hour instead of the next day.
+
 ## 0.14
 
 - Lurch wears dark glasses and a long black coat, in the panel, the app icon and the menu bar.

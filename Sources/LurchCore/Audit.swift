@@ -55,7 +55,27 @@ public struct Bulletin: Codable, Equatable {
     public var attackedChrome = false       // lately added to the list of flaws under attack
     public var attackedApple = false
     public var at: TimeInterval = 0
+    public var arrived: [String: TimeInterval]?     // when each list last came. nil: from before 0.15
     public init() {}
+
+    public enum List: String, CaseIterable { case chrome, lurch, macOS, attacks }
+    /// The lists to ask for: once a day each, and one that didn't come again after an hour.
+    public func due(now: TimeInterval, asked: [List: TimeInterval]) -> [List] {
+        List.allCases.filter { abs(now - (arrived?[$0.rawValue] ?? 0)) > 86400 && abs(now - (asked[$0] ?? 0)) > 3600 }
+    }
+    public mutating func came(_ l: List, now: TimeInterval) { arrived = (arrived ?? [:]).merging([l.rawValue: now]) { $1 }; at = now }
+
+    /// Takes in a list that came. False when it can't be read: then it hasn't come.
+    public mutating func read(_ l: List, _ d: Data, now: Date) -> Bool {
+        switch l {
+        case .chrome: guard let v = Self.chromeVersion(d) else { return false }; chrome = v
+        case .lurch: guard let v = Self.lurchVersion(d) else { return false }; lurch = v
+        case .macOS: let v = Self.macOSVersions(d); guard !v.isEmpty else { return false }; macOS = v
+        case .attacks: guard let a = Self.attacked(d, now: now) else { return false }; (attackedChrome, attackedApple) = a
+        }
+        came(l, now: now.timeIntervalSince1970)
+        return true
+    }
 
     public static func lurchVersion(_ data: Data) -> String? {
         struct Reply: Decodable { let tag_name: String }

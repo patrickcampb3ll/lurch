@@ -486,7 +486,7 @@ final class Engine: ObservableObject {
             gate.decide(issueID, action == .allowOnce)
             finish(issue, action, action == .allowOnce ? "I let it pass." : "I refused it.")
         case .freeze:
-            freezer.freeze { [weak self] n in self?.finish(issue, action, n == 0 ? "No agents are running." : nil) }
+            freezer.freeze { [weak self] n in self?.finish(issue, action, n > 0 ? nil : self?.freezer.frozen.isEmpty == false ? "They were frozen already." : "No agents are running.") }
         case .updateLurch:
             guard let v = issue.finding?.key.split(separator: "|").last else { return }
             update(to: String(v))

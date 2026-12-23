@@ -32,7 +32,7 @@ For macOS 13 or later, Apple silicon or Intel. Notarized by Apple.
 1. Open [Lurch.dmg](https://github.com/patrickcampb3ll/lurch/releases/latest/download/Lurch.dmg) and drag Lurch to Applications.
 2. Open it and allow notifications. His face appears in the menu bar.
 
-To remove him, turn off **Open at Login** in the gear menu, quit, and drag the app to the Trash. His history is in `~/Library/Application Support/Lurch`.
+To remove him, turn off **Set Out Bait** if you used it and **Open at Login** in the gear menu, quit, and drag the app to the Trash. His history is in `~/Library/Application Support/Lurch`.
 
 ## Privacy
 

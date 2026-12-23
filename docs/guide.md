@@ -60,9 +60,10 @@ Commands are never written down, because they can hold passwords. He keeps the p
 
 **Set Out Bait** in the gear menu puts two fake keys where thieves look: one in `~/.ssh` and one in `~/.aws`. They open nothing. Their names and contents are different on every Mac, and `ssh` and `aws` never open them by themselves. When something reads one, Lurch tells you, usually within three seconds.
 
-macOS notes that a file was read, but not by whom. Lurch gives a name when he saw a program pointed at the file or its folder, or when the session record of Claude Code or Codex names it. Otherwise he says that he doesn't know. **Freeze Agents** on the alert makes every agent stand still while you look.
+macOS notes that a file was read, but not by whom. Lurch gives a name when he saw a program pointed at the file or the folder it is in, or when the session record of Claude Code or Codex names it. Otherwise he says that he doesn't know. **Freeze Agents** on the alert makes every agent stand still while you look.
 
 - Backup programs, SSH apps and a search through your whole home folder can read the bait too.
+- After an alert he stays quiet about the same reader for ten minutes, and all unknown readers count as one.
 - He tells you after it was read, so a thief may have your real keys as well. If it wasn't you, replace them.
 - A copy made without reading, as Finder makes, isn't seen unless an agent's command names the file.
 - A thief who knows Lurch can find the places in Lurch's own files.

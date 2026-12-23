@@ -137,11 +137,11 @@ final class Sentry {
     }
 
     /// The last program that was pointed at it, or at its folder, in the minute before it was read. Not for the main thread.
-    func whoWent(to p: Bait.Piece, at: Date) -> (agent: String?, program: Program)? {
+    func whoWent(to p: Bait.Piece, at: Date) -> (agent: String?, program: Program, isFile: Bool)? {
         queue.sync {
             let all = near.filter { $0.bait == p.path && (-2...60).contains(at.timeIntervalSince($0.at)) }
             let best = all.last { $0.isFile && !Rules.isShell($0.program) } ?? all.last { !Rules.isShell($0.program) } ?? all.last
-            return best.map { ($0.agent ?? Agents.name(of: $0.program), $0.program) }
+            return best.map { ($0.agent ?? Agents.name(of: $0.program), $0.program, $0.isFile) }
         }
     }
 

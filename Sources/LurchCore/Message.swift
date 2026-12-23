@@ -39,8 +39,9 @@ extension Scams {
         func says(_ pattern: String) -> Bool {
             var from = t.startIndex
             while let r = t.range(of: pattern, options: .regularExpression, range: from..<t.endIndex) {
-                let before = t[..<r.lowerBound].suffix(28)
-                if !["don't", "do not", "never", "won't", "will not", "not to", "nobody", "no one"].contains(where: before.contains) { return true }
+                // Only in the same sentence, and not "don't worry, just ...".
+                let before = t[..<r.lowerBound].suffix(28).split(omittingEmptySubsequences: false, whereSeparator: { ".!?;".contains($0) }).last ?? ""
+                if before.range(of: #"\b(don't|do not|never|won't|will not|not to|nobody|no one)\b(?! (worry|panic|tell|ignore|wait|hang up|hesitate|delay|forget))"#, options: .regularExpression) == nil { return true }
                 from = r.upperBound > r.lowerBound ? r.upperBound : t.index(after: r.lowerBound)
                 if from >= t.endIndex { break }
             }
@@ -65,17 +66,19 @@ extension Scams {
         if says(#"(pay|settle|paid)\b.{0,40}\b(with|in|by|using|via)\b.{0,25}(gift|itunes|google play|steam|apple) ?cards?"#) || (says(#"\b(buy|purchase|get|grab|pick up)\b.{0,50}(gift|itunes|google play|steam|apple) cards?"#) && says(#"\b(send|text|email|read|give|scratch|reimburse|pay you back)\b"#)) {
             add("It wants gift cards", "No company, office or boss is paid that way.", clear: true)
         }
-        if says(#"(bitcoin|btc|crypto)\s*(atm|machine|kiosk)"#) || says(#"\b(move|transfer|send|withdraw)\b.{0,40}(money|funds|savings|balance)\b.{0,60}\b(safe|secure|protected|federal)\b"#) {
+        if says(#"(bitcoin|btc|crypto)\s*(atm|machine|kiosk)"#) || says(#"\b(move|transfer|send|withdraw)\b.{0,40}(money|funds|savings|balance)\b.{0,60}\bto (a|an|the|your|our|this)( new)? (safe|secure|secured|protected|federal)( \w+)? (account|wallet|locker|vault)\b"#) {
             add("It wants you to move your money to safety", "Banks and the police never ask for that.", clear: true)
         }
-        if says(#"\b(send|give|tell|read|text|forward|share|reply)\b.{0,25}\b(me|us|with|back)\b.{0,50}\b((verification|security|login|one.time|6.digit|six.digit|sms) (code|pin|password)|code (you|that|we|i)\b)"#) {
+        if says(#"\b(send|give|tell|read|text|forward|share|reply)\b.{0,25}\b(me|us|with|back)\b.{0,50}\b((verification|security|login|one.time|6.digit|six.digit|sms) (code|pin|password)|codes? (that )?(you|we|i) (just |have just )?(got|get|received|sent|texted)\b)"#) {
             add("It asks for a code", "Whoever has that code can get into your account.", clear: true)
         }
         if says(#"\b(reply|send|confirm|verify|provide|give|enter)\b.{0,40}\b(password|social security( number)?|ssn|card number|cvv|bank details|account number|seed phrase|recovery phrase)\b"#) {
             add("It asks for something secret", "Real companies don't ask for that in a message.")
         }
-        if says(#"(anydesk|teamviewer|ultraviewer|screenconnect|rustdesk|supremo|remote (access|desktop|support)|quick ?support)"#), says(#"\b(install|download|open|get|run|allow|connect|give)\b"#) {
+        if says(#"\b(install|download|open|run|get|use)\b.{0,40}(anydesk|teamviewer|ultraviewer|screenconnect|rustdesk|supremo|quick ?support)"#) {
             add("It wants to get into your Mac", "Fine only if you called them yourself, on a number you looked up.", clear: true)
+        } else if says(#"\b(give|allow|grant|accept)\b.{0,30}remote (access|control|desktop|support)"#) {
+            add("It wants to get into your Mac", "Fine only if you called them yourself, on a number you looked up.")
         }
         if says(#"(recorded|recording|footage|webcam|video of you|your camera)"#), says(#"\b(bitcoin|btc|crypto|wallet|pay)\b"#), says(#"(contacts|friends|family|everyone|publish|release|leak)"#) {
             add("It threatens you with a recording", "This is sent to millions of people. There is almost never a recording.", clear: true)
@@ -93,7 +96,7 @@ extension Scams {
             add("It wants you to call its number", "Call the one on your card or bill instead.")
         }
         if says(#"(you('ve| have)? (won|been (selected|chosen))|claim your (prize|reward|gift|winnings)|lottery|inheritance|unclaimed (funds|money))"#) { add("It promises you something", "You can't win what you didn't enter.") }
-        if says(#"(guaranteed (returns?|profits?)|double your (money|bitcoin|investment)|risk.free (returns?|profits?|investment))"#) { add("It promises sure profit", "There is no such thing.", clear: true) }
+        if says(#"(guaranteed (returns?|profits?)|double your (money|bitcoin|investment)|risk.free (profits?|investment))"#) { add("It promises sure profit", "There is no such thing.", clear: true) }
         if says(#"\$ ?\d[\d,]*.{0,25}(per|a|each|/) ?(day|hour|week)"#), says(#"(whatsapp|telegram|no experience|part.time|from home|remote)"#) { add("An easy job, out of nowhere", "These end with you paying them.") }
         if says(#"(warrant|arrest(ed)?|lawsuit|legal action|deport)"#) { add("It threatens you", "The police and the tax office don't do that in a message.") }
         if says(#"(immediately|act now|right away|urgent|final (notice|warning)|last (warning|chance)|(within|in the next) (\d+|twenty.four|a few) ?(hours?|minutes?|hrs?)|(will|has|have) be(en)? (suspended|closed|locked|disabled|terminated|deactivated|limited|restricted))"#) {

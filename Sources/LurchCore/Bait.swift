@@ -16,13 +16,14 @@ public enum Bait {
     }
 
     /// These look at a file from outside and never open it.
-    public static let harmless: Set<String> = ["ls", "stat", "du", "test", "[", "chmod", "touch"]
+    public static let harmless: Set<String> = ["ls", "stat", "du", "test", "[", "chmod", "touch", "find", "mdfind"]
 
     /// Other names and contents on every Mac, so that nobody can learn them from here. Never a name that ssh or aws opens by itself.
     static func plan(home: String) -> [(path: String, text: String)] {
         func pick(_ a: [String]) -> String { a.randomElement()! }
         let old = ["old", "backup", "bak", "prev", "\(Int.random(in: 2021...2025))"]
-        let key = pick(["id_ed25519", "id_rsa", "deploy", "server", "github"]) + pick(["_", "."]) + pick(old)
+        // Nothing that a file in someone's project could be called: a name in a command is enough for an alert.
+        let key = pick(["id_ed25519_", "id_rsa_"]) + pick(["deploy", "server", "github", "work", "home", "vps"]) + pick(["_", "."]) + pick(old)
         let file = "credentials." + pick(old)
         func letters(_ n: Int, _ from: String) -> String { String((0..<n).map { _ in from.randomElement()! }) }
         var inside = Data("openssh-key-v1\0".utf8)
@@ -85,27 +86,27 @@ public enum Bait {
         return layOut(p) && seen
     }
 
-    /// Whether a program was pointed at this file, or at a folder it is in.
+    /// Whether a program was pointed at this file, or at the folder it is in. The whole home folder says too little.
     public static func names(_ p: Piece, _ arguments: [String], home: String) -> (file: Bool, folder: Bool) {
-        let name = p.name.lowercased(), path = p.path.lowercased(), home = home.lowercased()
+        let name = p.name.lowercased(), place = (p.path as NSString).deletingLastPathComponent.lowercased(), home = home.lowercased()
         var folder = false
         for a in arguments.dropFirst() {
             let a = a.lowercased()
             if a.contains(name) { return (true, false) }
             var f = a.hasPrefix("~") ? home + a.dropFirst() : a
             while f.count > 1, f.hasSuffix("/") { f.removeLast() }
-            if f.hasPrefix(home), path.hasPrefix(f + "/") { folder = true }
+            if f == place { folder = true }
         }
         return (false, folder)
     }
 
     /// `agent` or `program` only when something says it was them.
-    public static func finding(agent: String?, program: Program?, place: String) -> Finding {
-        let who = agent ?? program?.name
+    public static func finding(agent: String?, program: Program?, place: String, folderOnly: Bool = false) -> Finding {
+        let who = agent ?? program?.name, aim = folderOnly ? "the folder it is in" : "it"
         var f = Finding(kind: .bait, program: program?.path ?? agent ?? "Bait",
             title: who.map { "\($0) went for a bait key" } ?? "Something read a bait key",
             body: "The key in \(place) is a fake that Lurch put there."
-                + (program.map { p in agent == nil ? " \(p.name) was pointed at it." : " It started \(p.name), which was pointed at it." } ?? (agent == nil ? " macOS notes that it was read, but not by whom." : " Its session names the file.")),
+                + (program.map { p in agent == nil ? " \(p.name) was pointed at \(aim)." : " It started \(p.name), which was pointed at \(aim)." } ?? (agent == nil ? " macOS notes that it was read, but not by whom." : " Its session names the file.")),
             advice: agent != nil ? "If you asked it to look through that folder, choose Ignore. If not, a web page or file may have tricked it: freeze your agents, look at what it did, and replace the real keys next to the bait."
                 : "A backup, an SSH app or a search through your whole home folder can do this. If it was none of those, replace the real keys next to it and look at which programs were running.",
             key: "bait|\(agent ?? "")|\(agent == nil ? program?.name ?? "" : "")")

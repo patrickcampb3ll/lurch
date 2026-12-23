@@ -115,7 +115,12 @@ final class Baiter: ObservableObject {
         ticks += 1
         if ticks % 5 == 0 {
             let there = pieces.filter(Bait.isOurs)
-            if there.count != pieces.count { pieces = there; keep(); watch() }       // the user took it away or wrote in it
+            if there.count != pieces.count {        // the user took it away or wrote in it
+                pieces = there
+                keep()
+                watch()
+                if there.isEmpty { remember(false) }        // and wants none
+            }
             if file.putBack() { DispatchQueue.main.async { self.onMeddling?() } }
         }
     }
@@ -132,12 +137,12 @@ final class Baiter: ObservableObject {
                 Trail.sessions(of: a, home: home).prefix(6).contains { Trail.read($0, home: home)?.used(p.name, at: at) == true }
             }
         }
-        tell(p, agent, who?.program)
+        tell(p, agent, who?.program, folderOnly: who?.isFile == false)
     }
 
-    private func tell(_ p: Bait.Piece, _ agent: String?, _ program: Program?, _ before: Date? = nil) {
+    private func tell(_ p: Bait.Piece, _ agent: String?, _ program: Program?, _ before: Date? = nil, folderOnly: Bool = false) {
         guard !sentry.isAllowedNow(p, agent: agent) else { return }
-        var f = Bait.finding(agent: agent, program: program, place: p.short(home))
+        var f = Bait.finding(agent: agent, program: program, place: p.short(home), folderOnly: folderOnly)
         if let before { f = f.adding("It was read \(before.formatted(date: .abbreviated, time: .shortened)), while Lurch wasn't running.") }
         let now = Date()
         guard told[f.key].map({ now.timeIntervalSince($0) > 600 }) ?? true else { return }

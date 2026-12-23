@@ -3,7 +3,7 @@
 # the Trash. Under a minute.
 cd "$(dirname "$0")/.."
 T=$(cd "$(mktemp -d)" && pwd -P); app="$PWD/dist/Lurch.app"; bin="$app/Contents/MacOS/Lurch"
-trap 'launchctl remove "lurch-bait-b-$$" 2>/dev/null; launchctl remove "lurch-bait-d-$$" 2>/dev/null; pkill -f "$bin.*$T"; pkill -f "$T/"' EXIT
+trap 'launchctl remove "lurch-bait-b-$$" 2>/dev/null; launchctl remove "lurch-bait-d-$$" 2>/dev/null; launchctl remove "lurch-bait-f-$$" 2>/dev/null; pkill -f "$bin.*$T"; pkill -f "$T/"' EXIT
 fails=0; ok() { if eval "$2"; then echo "ok    $1"; else echo "FAIL  $1"; fails=1; fi; }
 until_() { for _ in $(seq $((${2:-8} * 4))); do eval "$1" && return 0; sleep 0.25; done; return 1; }
 printf '#include <unistd.h>\n#include <sys/wait.h>\nint main(int n, char **a) { if (!fork()) execv(a[1], a + 1); wait(0); sleep(1); }\n' > "$T/a.c"; cc -w "$T/a.c" -o "$T/claude"
@@ -38,6 +38,11 @@ printf '{"type":"assistant","timestamp":"%s","message":{"content":[{"type":"tool
 quietly d "$f"; until_ '[ "$(said d "bait key")" -ge 1 ]'
 ok "an agent that reads it by itself, found in its session" '[ "$(said d "Claude Code went for a bait key.*name...Claude Code")" = 1 ]'
 
+# f: an agent searches the whole home folder, and then something else reads the bait. Then the user throws it away.
+lurch f -bait YES; until_ '[ "$(list f | wc -l)" -eq 2 ]'
+"$T/claude" /usr/bin/find "$T/f/home" -name nothing; quietly f "$(list f | head -1)"; until_ '[ "$(said f "bait key")" -ge 1 ]'
+ok "an agent that only searched isn't blamed for it" '[ "$(said f "Something read\|sh went")" -ge 1 ] && [ "$(said f "Claude Code went")" = 0 ]'
+
 # The button on the alert
 lurch e -bait YES -autoAction "Freeze Agents" -autoTimes 1; until_ '[ "$(list e | wc -l)" -eq 2 ]'
 cat > "$T/e/go.c" <<'C'
@@ -61,7 +66,7 @@ ok "turned off, his file is gone" '[ ! -e "$k" ]'
 ok "one that you wrote in stays, and so does your real key" '[ -e "$w" ] && [ "$(cat "$T/a/home/.ssh/id_rsa")" = "my real key" ]'
 order c "no bait"; until_ '[ ! -e "$T/c/home/.aws" ]'; ok "a folder that he made goes too" '[ ! -e "$T/c/home/.aws" ] && [ -d "$T/c/home/.ssh" ]'
 order off keys; until_ 'grep -q "^keys" "$T/off/s/said"' 5; ok "Command-A and V work in the paste box" 'grep -q "^keys true 10" "$T/off/s/said"'
-order d "no bait"; order b "no bait"; sleep 1.5
+order d "no bait"; order f "no bait"; order b "no bait"; sleep 1.5
 ok "the user's own folders got nothing" '[ -z "$(find ~/.ssh ~/.aws -newer "$T/a.c" -type f 2>/dev/null)" ]'
 ok "the user's own setting is as it was" '[ "$(defaults read app.lurch.mac bait 2>/dev/null)" = "$before" ]'
 echo "files: $T"; exit $fails

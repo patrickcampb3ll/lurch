@@ -37,11 +37,18 @@ final class BaitTests: XCTestCase {
         XCTAssertFalse(names.contains("/h/.aws/credentials")); XCTAssertFalse(names.contains { $0.hasSuffix(".pub") })
     }
 
+    func testOrdinaryNamesAreNoBait() {
+        let p = Bait.plan(home: "/h").map(\.path)
+        for _ in 0..<300 { for n in Bait.plan(home: "/h").map(\.path) where n.contains(".ssh") { XCTAssertTrue(n.hasPrefix("/h/.ssh/id_ed25519_") || n.hasPrefix("/h/.ssh/id_rsa_"), n) } }
+        XCTAssertEqual(p.count, 2)
+    }
+
     func testWhoWasPointedAtIt() throws {
         let h = try home(), p = Bait.put(home: h)[0], name = (p.path as NSString).lastPathComponent
         XCTAssertTrue(Bait.names(p, ["cat", p.path], home: h).file)
         XCTAssertTrue(Bait.names(p, ["sh", "-c", "cd ~/.ssh; cat \(name)"], home: h).file)
-        XCTAssertTrue(Bait.names(p, ["tar", "cz", "~/.ssh/"], home: h).folder); XCTAssertTrue(Bait.names(p, ["grep", "-r", "x", h], home: h).folder)
+        XCTAssertTrue(Bait.names(p, ["tar", "cz", "~/.ssh/"], home: h).folder); XCTAssertFalse(Bait.names(p, ["grep", "-r", "x", h], home: h).folder)
+        for q in Bait.plan(home: h) { XCTAssertFalse(Bait.names(Bait.Piece(path: q.path, inode: 0, size: 0, changed: 0), ["cp", "server.js", "server.bak"], home: h).file) }
         let no = Bait.names(p, ["cat", h + "/.ssh/id_rsa", "/", h + "/.sshx"], home: h)
         XCTAssertFalse(no.file || no.folder)
 

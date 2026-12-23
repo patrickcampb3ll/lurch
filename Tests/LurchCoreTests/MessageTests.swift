@@ -23,6 +23,9 @@ final class MessageTests: XCTestCase {
             "E-ZPass: you have an unpaid toll of $4.15. Pay within 12 hours at https://ezp-tolls.example/pay",
             "Withdraw the cash and use the Bitcoin ATM at the gas station. Don’t tell the teller why.",
             "Guaranteed returns of 30% a month",
+            "Don't worry, just buy 3 Apple gift cards and text me the codes",
+            "Don't tell mom, but buy 3 Steam gift cards and send me the codes",
+            "Do not call your bank. Transfer your savings to a safe account",
         ] { XCTAssertTrue(v(s).isBad, s); XCTAssertEqual(v(s).title, "This looks like a scam") }
     }
 
@@ -36,6 +39,10 @@ final class MessageTests: XCTestCase {
             "Lunch was great.Thanks again for everything!",
             "Happy birthday! I got you an Amazon gift card, hope you like it",
             "Your appointment with Dr. Lee is Tuesday at 9:30. Call 202-555-0134 to reschedule.",
+            "Can you text me the door code you gave Sam?",
+            "Send money to friends with PayPal. It's safe and easy.",
+            "Enjoy risk-free returns on every order",
+            "IT notice: remote access will be down tonight. You can connect again at 6.",
             "Your invoice from Acme is ready: https://billing.acme.example/inv/22",
         ] { XCTAssertEqual(v(s).signs.map(\.title), [], s) }
     }

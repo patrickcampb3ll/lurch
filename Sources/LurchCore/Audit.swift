@@ -50,10 +50,18 @@ public struct Version: Comparable, Equatable {
 public struct Bulletin: Codable, Equatable {
     public var chrome: String?              // newest version that everyone gets
     public var macOS: [String: String] = [:]    // newest by major version
+    public var lurch: String?               // newest release of Lurch
     public var attackedChrome = false       // lately added to the list of flaws under attack
     public var attackedApple = false
     public var at: TimeInterval = 0
     public init() {}
+
+    public static func lurchVersion(_ data: Data) -> String? {
+        struct Reply: Decodable { let tag_name: String }
+        guard let tag = (try? JSONDecoder().decode(Reply.self, from: data))?.tag_name else { return nil }
+        let v = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
+        return Version(v) == nil ? nil : v
+    }
 
     public static func chromeVersion(_ data: Data) -> String? {
         struct Reply: Decodable { struct R: Decodable { let version: String; let fraction: Double }; let releases: [R] }
@@ -95,6 +103,7 @@ public struct Bulletin: Codable, Equatable {
 
 public struct SystemFacts: Equatable {
     public var macOS = ""
+    public var lurch: String?
     public var chromeInstalled: String?
     public var chromeRunning: String?
     public var gatekeeper = true
@@ -181,6 +190,10 @@ public enum Audit {
         } else if let mine = Version(s.macOS), !b.macOS.isEmpty, b.macOS["\(mine.parts[0])"] == nil {
             found.append(finding(.update, "macOS", "This macOS gets no more fixes", "Apple no longer lists updates for macOS \(s.macOS).",
                 "Upgrade in System Settings > General > Software Update, if this Mac can.", "macos-old|\(mine.parts[0])"))
+        }
+        if let mine = s.lurch.flatMap(Version.init), let new = b.lurch, let v = Version(new), mine < v {
+            found.append(finding(.update, "Lurch", "There is a newer Lurch", "Version \(new) is out. This is \(s.lurch ?? "").",
+                "Show Me opens the download page. Drag the new one over the old one, then open it.", "lurch|\(new)"))
         }
         if !s.gatekeeper {
             found.append(finding(.protection, "Gatekeeper", "macOS isn't checking new apps", "Gatekeeper, which stops unknown apps from opening, is off.",

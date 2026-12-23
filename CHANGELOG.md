@@ -1,5 +1,10 @@
 # Changes
 
+## 0.7
+
+- Follows AI agents the moment they start something, so programs that last only a few milliseconds are seen too: 199 and 200 out of 200 in two test runs.
+- Tells you when a newer Lurch is out.
+
 ## 0.6
 
 - Admin Agent: put one signed AI agent in charge of Lurch from the gear menu. It can read the alerts, allow and stop through `Lurch ctl`.

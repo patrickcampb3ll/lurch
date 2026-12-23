@@ -413,6 +413,10 @@ final class Engine: ObservableObject {
             NSWorkspace.shared.open(app)
             return
         }
+        if f.program == "Lurch", let u = URL(string: "https://github.com/patrickcampb3ll/lurch/releases/latest") {
+            NSWorkspace.shared.open(u)
+            return
+        }
         let page = f.kind.isAboutTheNetwork ? "com.apple.Network-Settings.extension"
             : f.kind == .update || f.key.hasSuffix("auto-updates") ? "com.apple.Software-Update-Settings.extension"
             : "com.apple.settings.PrivacySecurity.extension"

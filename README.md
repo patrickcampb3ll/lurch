@@ -20,7 +20,7 @@ Every second Lurch looks at what has started, who signed it, and what started it
 
 **Allow** means he won't mention that same thing again. **Stop It** ends the program and whatever it started. He never stops a suspicious program by himself.
 
-**What this is not:** a replacement for the protection built into macOS, so leave that on. Lurch sees a program just after it starts and can't block it beforehand. Something that is over in less than a second can slip past, and so can malware that behaves like an ordinary signed app. He doesn't look inside web pages or scan files.
+**What this is not:** a replacement for the protection built into macOS, so leave that on. Lurch sees a program just after it starts and can't block it beforehand. Something no agent started that is over in less than a second can slip past, and so can malware that behaves like an ordinary signed app. He doesn't look inside web pages or scan files.
 
 ## AI agents
 
@@ -29,7 +29,7 @@ Agents such as Claude Code, Codex, Cursor and Gemini run programs on your Mac wi
 - **a program an agent started goes for your secrets**: SSH keys, cloud keys, the keychain, or the passwords and sign-ins saved in Chrome.
 - **an agent is given a new tool**, or one is changed, including commands it runs by itself. Malware can hide there, because the agent will run it for you.
 
-He sees what an agent starts, not what it reads or thinks by itself, and a command that is over in less than a second can be missed.
+He sees what an agent starts, not what it reads or thinks by itself. macOS tells him the moment an agent starts something, so he sees nearly everything, even programs that last a few milliseconds. On a very busy Mac one can still slip past.
 
 ## An agent in charge
 
@@ -109,7 +109,7 @@ To remove it, turn off **Open at Login** in the gear menu, quit, and drag the ap
 
 ## Privacy
 
-Lurch sends nothing about you or your Mac. Once a day, and when you join a network, he downloads public lists that are the same for everyone, from Google (Chrome versions), Apple (macOS versions) and CISA (flaws under attack). Like any website, they see your internet address. **Look Up Updates Online** in the gear menu turns this off, and with it the update and signed-again checks.
+Lurch sends nothing about you or your Mac. Once a day, and when you join a network, he downloads public lists that are the same for everyone, from Google (Chrome versions), Apple (macOS versions), CISA (flaws under attack) and GitHub (the newest Lurch). Like any website, they see your internet address. **Look Up Updates Online** in the gear menu turns this off, and with it the update and signed-again checks.
 
 His history stays on your Mac for 90 days and holds program names, numbers and what kind of alert it was, never tab titles, addresses or what a program was told to do. What you allowed is kept with the program's location. Before a Chrome restart he keeps one spare copy of Chrome's own session files, which do contain your tabs, in the same folder. The previous copy goes to the Trash.
 

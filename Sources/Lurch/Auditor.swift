@@ -211,6 +211,7 @@ final class Auditor: NSObject, URLSessionDelegate {
     private static let chromeList = UserDefaults.standard.string(forKey: "auditProbe")
         ?? "https://versionhistory.googleapis.com/v1/chrome/platforms/mac/channels/stable/versions/all/releases?filter=endtime=none&order_by=version%20desc&page_size=10"
     private static let appleList = "https://gdmf.apple.com/v2/pmv"
+    private static let lurchList = "https://api.github.com/repos/patrickcampb3ll/lurch/releases/latest"
     private static let attackList = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
 
     private func get(_ address: String, _ then: @escaping (Data) -> Void) {
@@ -233,6 +234,7 @@ final class Auditor: NSObject, URLSessionDelegate {
             publish()
         }
         get(Self.chromeList) { d in if let v = Bulletin.chromeVersion(d) { got { $0.chrome = v } } }
+        get(Self.lurchList) { d in if let v = Bulletin.lurchVersion(d) { got { $0.lurch = v } } }
         get(Self.appleList) { d in
             let v = Bulletin.macOSVersions(d)
             if !v.isEmpty { got { $0.macOS = v } }
@@ -308,6 +310,7 @@ final class Auditor: NSObject, URLSessionDelegate {
         var s = SystemFacts()
         let v = ProcessInfo.processInfo.operatingSystemVersion
         s.macOS = "\(v.majorVersion).\(v.minorVersion)" + (v.patchVersion > 0 ? ".\(v.patchVersion)" : "")
+        s.lurch = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
         if let c = Chrome.running(System.processes()) {
             let info = NSDictionary(contentsOfFile: c.appPath + "/Contents/Info.plist")
             s.chromeInstalled = info?["CFBundleShortVersionString"] as? String

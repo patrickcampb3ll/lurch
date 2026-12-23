@@ -18,6 +18,8 @@ Blocking programs before they run needs Apple's Endpoint Security permission, wh
 
 `Agents.swift` knows agents by their path or command name. `Sentry.swift` follows each new program up through its parents to the agent that started it, and remembers that, because the parents may end first. Only a program's separate arguments are checked for secret places. A shell's arguments are whole scripts, so they are skipped and the programs the shell starts are checked instead. Programs that need keys to work, such as `ssh`, are left alone.
 
+`Shadow.swift` doesn't wait for the next second. It asks macOS (`kqueue` process events) to say when an agent, or anything it started, starts or becomes another program, and reads the arguments right then. `scripts/check-shadow.sh` measures how many of 200 very short programs that catches.
+
 Tools (MCP servers) and hooks are read from the settings files of Claude, Claude Code, Codex, Cursor and Gemini. Those present at the first look count as known.
 
 ## The admin agent

@@ -41,6 +41,7 @@ final class Sentry {
     private var work: [String: [String: Int]] = [:]      // by agent, then program
     private var toolIssues: [String: AgentTool] = [:]    // by key
     private var toolFiles: [String: (at: Date?, tools: [AgentTool])] = [:]
+    private let shadow = Shadow()
     private var timer: DispatchSourceTimer?
     private var ticks = 0
     private var summary = Summary()
@@ -56,6 +57,7 @@ final class Sentry {
         t.setEventHandler { [weak self] in self?.tick() }
         t.resume()
         timer = t
+        shadow.onSight = { [weak self] s in self?.queue.async { self?.take(s) } }
     }
 
     func allow(_ f: Finding) {
@@ -127,7 +129,8 @@ final class Sentry {
         if ticks % 60 == 0 { helpers = Self.chromeHelpers() }
         let list = Self.list()
         let alive = Dictionary(list.map { ($0.id.pid, $0.id) }, uniquingKeysWith: { a, _ in a })
-        seen = seen.filter { alive[$0.key] == $0.value.program.id }
+        // Those that were over at once stay a moment: what they started may still come.
+        seen = seen.filter { alive[$0.key] == $0.value.program.id || (alive[$0.key] == nil && $0.value.agent != nil && now - $0.value.at < 3) }
         var fresh: [Program] = []
         for p in list where p.id.pid > 1 && p.id.pid != getpid() {
             // A new process is first a copy of its parent and becomes something else a moment later.
@@ -145,21 +148,8 @@ final class Sentry {
             seen[p.id.pid] = Seen(program: program, at: seen[p.id.pid]?.at ?? now, agent: seen[p.id.pid]?.agent, isAgent: Agents.name(of: program))
             fresh.append(program)
         }
-        for p in fresh {
-            // Remembered from the first sight: whoever started it may end before it does.
-            if let a = seen[p.id.pid]?.agent ?? agent(above: p) {
-                if seen[p.id.pid]?.agent == nil, seen[p.id.pid]?.isAgent == nil { work[a, default: [:]][p.name, default: 0] += 1 }
-                seen[p.id.pid]?.agent = a
-            }
-        }
-        for p in fresh {
-            let agent = seen[p.id.pid]?.agent
-            if let agent, let f = Agents.check(p, agent: agent, home: agentHome) { report(f, p.id, p.path, agent) }
-            let group = seen.values.filter { $0.program.group == p.group && now - $0.at < 10 }.map(\.program)
-            for f in Rules.check(p, parent: seen[p.ppid]?.program, group: group, helpers: helpers, home: home) {
-                report(agent.map { f.adding("\($0) started it.") } ?? f, p.id, p.path, agent)
-            }
-        }
+        judge(fresh, now)
+        shadow.follow(seen.filter { $0.value.isAgent != nil || $0.value.agent != nil }.map(\.key))
         if ticks % 10 == 0 { lookAtStartup() }
         if ticks % 10 == 5 { lookAtTools() }
         if ticks % 5 == 4, file.putBack() { DispatchQueue.main.async { self.onMeddling?() } }
@@ -176,8 +166,42 @@ final class Sentry {
         let s = Summary(running: seen.count, unverified: odd, agents: agents, candidates: candidates)
         if s.unverified != summary.unverified || s.candidates != summary.candidates || s.agents != summary.agents || abs(s.running - summary.running) > 4 || ticks == 1 {
             summary = s
+            if let t = UserDefaults.standard.string(forKey: "countAgents") {       // for scripts/check-shadow.sh
+                try? JSONEncoder().encode(work).write(to: URL(fileURLWithPath: t))
+            }
             DispatchQueue.main.async { self.onSummary?(s) }
         }
+    }
+
+    private func judge(_ fresh: [Program], _ now: TimeInterval) {
+        for p in fresh {
+            // Remembered from the first sight: whoever started it may end before it does.
+            if let a = seen[p.id.pid]?.agent ?? agent(above: p) {
+                if seen[p.id.pid]?.agent == nil, seen[p.id.pid]?.isAgent == nil { work[a, default: [:]][p.name, default: 0] += 1 }
+                seen[p.id.pid]?.agent = a
+            }
+        }
+        for p in fresh {
+            let agent = seen[p.id.pid]?.agent
+            if let agent, let f = Agents.check(p, agent: agent, home: agentHome) { report(f, p.id, p.path, agent) }
+            let group = seen.values.filter { $0.program.group == p.group && now - $0.at < 10 }.map(\.program)
+            for f in Rules.check(p, parent: seen[p.ppid]?.program, group: group, helpers: helpers, home: home) {
+                report(agent.map { f.adding("\($0) started it.") } ?? f, p.id, p.path, agent)
+            }
+        }
+    }
+
+    /// Something an agent started, seen the moment it did. It may be over already.
+    private func take(_ s: Shadow.Sight) {
+        if let old = seen[s.id.pid], old.program.id == s.id, old.program.path == s.path, old.program.arguments == s.arguments { return }
+        let now = Date().timeIntervalSince1970
+        var (maker, team) = self.maker(s.id.pid, s.path)
+        if maker == .unknown { (maker, team) = Self.signer(ofFile: s.path) }
+        var program = Program(id: s.id, ppid: s.ppid, group: s.group, path: s.path, arguments: s.arguments, maker: maker, team: team)
+        program.isPiped = s.isPiped
+        let old = seen[s.id.pid].flatMap { $0.program.id == s.id ? $0 : nil }
+        seen[s.id.pid] = Seen(program: program, at: old?.at ?? now, agent: old?.agent, isAgent: Agents.name(of: program))
+        judge([program], now)
     }
 
     private func report(_ f: Finding, _ id: ProcID?, _ show: String, _ agent: String? = nil) {
@@ -379,10 +403,15 @@ final class Sentry {
         return (maker, team)
     }
 
-    static func maker(ofFile path: String) -> Maker {
+    static func maker(ofFile path: String) -> Maker { signer(ofFile: path).0 }
+
+    static func signer(ofFile path: String) -> (Maker, String?) {
         var code: SecStaticCode?
-        guard SecStaticCodeCreateWithPath(URL(fileURLWithPath: path) as CFURL, [], &code) == errSecSuccess, let code else { return .unknown }
+        guard SecStaticCodeCreateWithPath(URL(fileURLWithPath: path) as CFURL, [], &code) == errSecSuccess, let code else { return (.unknown, nil) }
+        var info: CFDictionary?
+        SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &info)
+        let team = (info as? [CFString: Any])?[kSecCodeInfoTeamIdentifier] as? String
         let quick = SecCSFlags(rawValue: kSecCSDoNotValidateResources)
-        return judge(SecStaticCodeCheckValidity(code, quick, nil)) { SecStaticCodeCheckValidity(code, quick, $0) == errSecSuccess }
+        return (judge(SecStaticCodeCheckValidity(code, quick, nil)) { SecStaticCodeCheckValidity(code, quick, $0) == errSecSuccess }, team)
     }
 }

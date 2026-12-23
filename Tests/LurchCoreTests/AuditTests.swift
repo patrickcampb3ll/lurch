@@ -51,6 +51,8 @@ final class AuditTests: XCTestCase {
         let chrome = #"{"releases":[{"version":"160.0.1.1","fraction":0.05},{"version":"159.0.9.1","fraction":1},{"version":"159.0.10.1","fraction":1}]}"#
         XCTAssertEqual(Bulletin.chromeVersion(Data(chrome.utf8)), "159.0.10.1")
         XCTAssertNil(Bulletin.chromeVersion(Data("<html>".utf8)))
+        XCTAssertEqual(Bulletin.lurchVersion(Data(#"{"tag_name":"v0.7"}"#.utf8)), "0.7")
+        XCTAssertNil(Bulletin.lurchVersion(Data(#"{"tag_name":"v0.7; rm"}"#.utf8)))
         let apple = #"{"PublicAssetSets":{"iOS":[],"macOS":[{"ProductVersion":"15.8.5"},{"ProductVersion":"15.7"},{"ProductVersion":"27.3.1"}]}}"#
         XCTAssertEqual(Bulletin.macOSVersions(Data(apple.utf8)), ["15": "15.8.5", "27": "27.3.1"])
         let kev = #"{"vulnerabilities":[{"cveID":"CVE-2024-1","vendorProject":"Google","product":"Chromium","dateAdded":"2026-12-16"},{"cveID":"CVE-2026-2","vendorProject":"Apple","product":"Multiple Products","dateAdded":"2026-12-16"}]}"#
@@ -67,6 +69,8 @@ final class AuditTests: XCTestCase {
         var s = SystemFacts(); s.macOS = "15.8.5"; s.chromeRunning = "159.0.2"; s.chromeInstalled = "159.0.2"
         func titles() -> [String] { Audit.system(s, b).map(\.title) }
         XCTAssertEqual(titles(), [])
+        b.lurch = "0.8"; s.lurch = "0.8"; XCTAssertEqual(titles(), [])
+        s.lurch = "0.7"; XCTAssertEqual(titles(), ["There is a newer Lurch"]); s.lurch = nil
         s.macOS = "15.6.1"; XCTAssertEqual(titles(), ["macOS needs a security update"])
         s.macOS = "11.0"; XCTAssertEqual(titles(), ["This macOS gets no more fixes"])
         s.macOS = "15.9"; XCTAssertEqual(titles(), [])      // newer than the list

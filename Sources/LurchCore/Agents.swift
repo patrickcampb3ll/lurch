@@ -91,7 +91,8 @@ public enum Agents {
     /// It is about to send one to another computer. Fetching one, or leaving it out of a copy, is something else.
     static func sendsEnv(_ p: Program) -> Bool {
         let args = Array(p.arguments.dropFirst()), sites = Deed.sites(p.name, args)
-        guard sites.isEmpty || sites.contains(where: { !Contacts.isHere($0) }) else { return false }
+        // Also when it's written without http://
+        guard sites.isEmpty ? !args.contains(where: { Contacts.isHere(String($0.prefix { $0 != "/" })) }) : sites.contains(where: { !Contacts.isHere($0) }) else { return false }
         switch p.name {
         case "curl":
             return args.indices.contains { i in

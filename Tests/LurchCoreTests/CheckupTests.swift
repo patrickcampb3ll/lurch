@@ -62,7 +62,7 @@ final class CheckupTests: XCTestCase {
     func testOpensNothingButAgentSettings() {
         let d = disk(full)
         _ = Checkup.look(home: home, eyes: d.eyes, managed: "/m.json")
-        XCTAssertEqual(Set(d.opened), Set(AgentTool.places.map { home + $0.file } + ["/m.json"]))
+        XCTAssertEqual(Set(d.opened), Set(AgentTool.places.map { home + $0.file } + [home + "/.codex/hooks.json", "/m.json"]))
         XCTAssertTrue(d.opened.allSatisfy { Agents.secret($0, home: home) == nil })
     }
 
@@ -155,10 +155,10 @@ final class CheckupTests: XCTestCase {
 
     func testToolsAndHooks() {
         let own = AgentTool.mark(ofHook: "lurch gate")
-        let d = disk([".claude/settings.json": #"{"hooks":{"Stop":[{"hooks":[{"command":"beep"},{"command":"lurch gate"}]}]}}"#, ".gemini/settings.json": "{ // mine\n \"mcpServers\": {\"docs\": {\"command\": \"npx\", \"args\": [\"KEY\"]}} }", ".cursor/mcp.json": "{ broken"])
+        let d = disk([".claude/settings.json": #"{"hooks":{"Stop":[{"hooks":[{"command":"beep"},{"command":"lurch gate"}]}]}}"#, ".codex/hooks.json": #"{"hooks":{"PreToolUse":[{"hooks":[{"command":"lurch gate"},{"command":"other"}]}]}}"#, ".gemini/settings.json": "{ // mine\n \"mcpServers\": {\"docs\": {\"command\": \"npx\", \"args\": [\"KEY\"]}} }", ".cursor/mcp.json": "{ broken"])
         let r = Checkup.look(home: home, eyes: d.eyes, ownHook: own)
-        XCTAssertEqual(r.tools.map(\.title), ["Claude Code: 1 hook", "Gemini: 1 tool"])
-        XCTAssertEqual(r.tools[1].names, ["docs runs npx"])
+        XCTAssertEqual(r.tools.map(\.title), ["Claude Code: 1 hook", "Codex: 1 hook", "Gemini: 1 tool"])
+        XCTAssertEqual(r.tools[2].names, ["docs runs npx"])
         XCTAssertEqual(r.gaps, ["I couldn't read ~/.cursor/mcp.json."])
     }
 
@@ -192,7 +192,7 @@ final class CheckupTests: XCTestCase {
     }
 
     func testOtherUsesOfEnvDoNotRing() {
-        for (n, a) in [("curl", ["-o", ".env", "https://a.example/x"]), ("curl", ["https://a.example/.env"]), ("wget", ["-O", ".env", "https://a.example/x"]), ("curl", ["-d", "@.env", "http://localhost:3000"]),
+        for (n, a) in [("curl", ["-o", ".env", "https://a.example/x"]), ("curl", ["https://a.example/.env"]), ("wget", ["-O", ".env", "https://a.example/x"]), ("curl", ["-d", "@.env", "http://localhost:3000"]), ("curl", ["-d", "@.env", "localhost:3000/x"]), ("curl", ["localhost/x", "-d", "@.env"]),
                        ("curl", ["-d", "@.env.example", "https://a.example"]), ("curl", ["-u", "me@a.example", "https://a.example"]), ("scp", ["a.example:.env", "."]), ("rsync", [".env", "/backup/"]),
                        ("rsync", ["-a", "--exclude", ".env", "p/", "a.example:p"]), ("rsync", ["-a", "--exclude=.env", "p/", "a.example:p"]), ("scp", ["-i", ".env", "x", "a.example:"])] {
             XCTAssertNil(alert(n, a), "\(n) \(a)")

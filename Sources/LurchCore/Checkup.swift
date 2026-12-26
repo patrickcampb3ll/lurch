@@ -13,7 +13,7 @@ public enum Checkup {
     /// How it sees the disk. Passed in, so a test can see what was asked for.
     public struct Eyes {
         public var list: (String) -> Listing        // files and folders, without links to folders
-        public var settings: (String) -> Reading    // only ever asked for `places`
+        public var settings: (String) -> Reading    // only ever asked for the agents' settings files
         public var clock: () -> Double
         public init(list: @escaping (String) -> Listing, settings: @escaping (String) -> Reading, clock: @escaping () -> Double) {
             (self.list, self.settings, self.clock) = (list, settings, clock)
@@ -41,7 +41,7 @@ public enum Checkup {
         public var noQuestions: String {
             agents.isEmpty ? "I found no settings of Claude Code, Codex or Gemini that I could read." : "Nothing in the settings of \(agents.joined(separator: ", ")) switches them off."
         }
-        public static let unseen = "A mode chosen on the command line can't be seen, nor can settings inside a project. I read this for Claude Code, Codex and Gemini only."
+        public static let unseen = "A mode chosen on the command line can't be seen, nor can settings inside a project. Newer versions of Claude Code may let another AI answer when nothing is set. I read this for Claude Code, Codex and Gemini only."
         public static let limit = "Judged by file names, places and settings. No secret was opened and nothing was sent. There may be more that I don't know of."
         public var searched: String { "Looked for .env files in \(count(projects, "Git project")) in your home folder." }
 
@@ -225,6 +225,8 @@ public enum Checkup {
             if p.file == "/.claude/settings.json" { r.agents.append(p.agent); r.questions += claude(j, managed: company) }
             if p.agent == "Gemini" { r.agents.append(p.agent); r.questions += gemini(j) }
         }
+        // Not in `places`: the live watch would take every hook that is there for a new one.
+        if let j = json(home + codexHooks, "~" + codexHooks) { hooks["Codex", default: []] += AgentTool.read(json: j, agent: "Codex", file: codexHooks).filter { $0.mark != ownHook } }
         if company != nil, !r.agents.contains("Claude Code") { r.agents.insert("Claude Code", at: 0); r.questions += claude([:], managed: company) }
         for a in Set(tools.keys).union(hooks.keys).sorted() {
             let t = tools[a] ?? [], h = hooks[a] ?? []
@@ -234,6 +236,8 @@ public enum Checkup {
                                 advice: "They work with what \(a) may do, so take out any you don't know or use.", plain: "one agent: \(n)"))
         }
     }
+
+    static let codexHooks = "/.codex/hooks.json"
 
     private static func off(_ agent: String, _ note: String, _ advice: String) -> Line {
         Line(title: "\(agent)'s settings switch its permission questions off", note: note, advice: advice, plain: "one agent's settings switch its permission questions off")

@@ -1,5 +1,11 @@
 # Changes
 
+## 0.18
+
+- **Checkup**, in the gear menu: what an AI agent on this Mac could reach. The kinds of keys and sign-ins, .env files in your projects, each agent's tools and hooks, and settings that switch its permission questions off, each with a line on what to do about it. He goes by names, places and agent settings, and never opens a secret.
+- The timeline notes when an agent's program is pointed at an .env file. He tells you only when a program is about to send one out.
+- The gear menu says **Pay for Lurch, $19…**.
+
 ## 0.17
 
 - Recommends a restart when the Mac has been on for more than seven days. The panel shows how long it has been.

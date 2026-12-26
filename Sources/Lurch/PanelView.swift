@@ -8,6 +8,7 @@ struct PanelView: View {
     @ObservedObject var gate: Gatekeeper
     @ObservedObject var freezer: Freezer
     @ObservedObject var baiter: Baiter
+    @ObservedObject var inspector: Inspector
     @AppStorage("trail") private var trail = true
     @AppStorage("scams") private var scams = true
     @AppStorage("onHisOwn") private var onHisOwn = false
@@ -18,8 +19,9 @@ struct PanelView: View {
     private static let timeline = TimelineWindow()
     private static let undo = UndoWindow()
     private static let scam = ScamWindow()
+    private static let checkup = CheckupWindow()
 
-    init(engine: Engine) { self.engine = engine; office = engine.office; gate = engine.gate; freezer = engine.freezer; baiter = engine.baiter }
+    init(engine: Engine) { self.engine = engine; office = engine.office; gate = engine.gate; freezer = engine.freezer; baiter = engine.baiter; inspector = engine.inspector }
 
     private let shown = 3
     @State private var height: CGFloat = 300
@@ -64,6 +66,13 @@ struct PanelView: View {
                                 Text(d.date, style: .time).font(.caption).foregroundStyle(Style.faint)
                             }
                         }
+                    }
+                }
+                if !inspector.wasOpened {
+                    HStack {
+                        Text("See what your AI agents could reach.").font(.callout).foregroundStyle(Style.faint)
+                        Spacer()
+                        Button("Checkup…") { Self.checkup.show(inspector) }.controlSize(.small)
                     }
                 }
                 rule
@@ -144,6 +153,7 @@ struct PanelView: View {
                 Divider()
                 if freezer.frozen.isEmpty { Button("Freeze All Agents") { engine.freeze() } } else { Button("Let All Agents Go On") { freezer.thaw() } }
                 Button("What Your Agents Did…") { Self.timeline.show(engine.chronicle) }
+                Button("Checkup…") { Self.checkup.show(inspector) }
                 Button("Undo What an Agent Did…") { Self.undo.show(engine.keeper) }
                 Toggle("Set Out Bait", isOn: Binding(get: { baiter.isOn }, set: { baiter.set($0) { engine.say($0) } }))
                 Menu("Ask Me First") {

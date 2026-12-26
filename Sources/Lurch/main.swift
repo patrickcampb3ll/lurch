@@ -183,6 +183,15 @@ enum TestHooks {
                 MainActor.assumeIsolated { render(UndoView(keeper: engine.keeper).frame(width: 560, height: 420), to: path) }
             }
         }
+        if let path = Switch.text("renderCheckup") {
+            engine.inspector.look()
+            Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { t in
+                guard let r = engine.inspector.report else { return }
+                t.invalidate()
+                MainActor.assumeIsolated { render(CheckupView(inspector: engine.inspector, scrolls: false).frame(width: 560), to: path) }
+                try? r.summary.write(toFile: path + ".txt", atomically: true, encoding: .utf8)      // not the clipboard: it is the user's
+            }
+        }
         if let path = Switch.text("renderTimeline") {
             Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in
                 MainActor.assumeIsolated { render(TimelineView(chronicle: engine.chronicle).frame(width: 620, height: 460), to: path) }

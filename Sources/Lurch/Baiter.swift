@@ -41,6 +41,9 @@ final class Baiter: ObservableObject {
         }
     }
 
+    /// Where his own fake keys are. Not for the main thread.
+    var places: Set<String> { queue.sync { Set(pieces.map(\.path)) } }
+
     /// Calls back on the main thread with what to say.
     func set(_ on: Bool, done: @escaping (String) -> Void) {
         guard Self.isAllowed else { return }

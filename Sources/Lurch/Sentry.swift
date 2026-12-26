@@ -340,7 +340,7 @@ final class Sentry {
                     seen[p.id.pid]?.named = d.sites
                     // First where it went, then what it touched: one program that does both has its own alert.
                     for site in d.sites { went(to: site, p, agent, byItself: false) }
-                    if let what = d.secret, let session = seen[p.id.pid]?.session { contacts.touched(what, session: session, now: Date()) }
+                    if let what = d.secret, what != Agents.envFile, let session = seen[p.id.pid]?.session { contacts.touched(what, session: session, now: Date()) }
                 }
             }
             for f in Rules.check(p, parent: seen[p.ppid]?.program, group: group, helpers: helpers, home: agentHome) {
@@ -429,11 +429,9 @@ final class Sentry {
         if kept.count != known.count { state.tools = kept; save() }
     }
 
-    private static let ownHook = AgentTool.mark(ofHook: Gatekeeper.command)
+    static let ownHook = AgentTool.mark(ofHook: Gatekeeper.command)
     private func agentTools() -> [AgentTool] {
-        [("/.claude.json", "Claude Code"), ("/.claude/settings.json", "Claude Code"), ("/.cursor/mcp.json", "Cursor"),
-         ("/.gemini/settings.json", "Gemini"), ("/Library/Application Support/Claude/claude_desktop_config.json", "Claude"),
-         ("/.codex/config.toml", "Codex")].flatMap { place, agent -> [AgentTool] in
+        AgentTool.places.flatMap { place, agent -> [AgentTool] in
             let path = agentHome + place
             let at = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
             let before = toolFiles[path]

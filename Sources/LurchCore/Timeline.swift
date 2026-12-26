@@ -41,7 +41,7 @@ public struct Deed: Codable, Equatable {
             }
         }
         sites = Deed.sites(p.name, args)
-        secret = Agents.touched(p, agent: agent, home: home)
+        secret = Agents.touched(p, agent: agent, home: home) ?? (Agents.readsEnv(p) || Agents.sendsEnv(p) ? Agents.envFile : nil)
     }
 
     static func sites(_ program: String, _ args: [String]) -> [String] {

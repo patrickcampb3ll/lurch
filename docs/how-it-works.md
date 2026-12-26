@@ -30,6 +30,8 @@ Blocking programs before they run needs Apple's Endpoint Security permission, wh
 
 Tools (MCP servers) and hooks are read from the settings files of Claude, Claude Code, Codex, Cursor and Gemini. Those present at the first look count as known.
 
+`Checkup.swift` decides what the Checkup says. It sees the disk through two functions passed in: one lists a folder, the other reads an agent's settings file. A test writes down every file it asks for. `CheckupView.swift` has the real ones and the window.
+
 ## The admin agent
 
 `Door.swift` opens a socket that only the same user can reach, and gets the caller's process from macOS. `Sentry.caller` climbs from there to the nearest agent and checks its signature. A script such as Gemini can't be appointed, because its signature is the one of Node. `Governance.swift` holds the limits and is tested; `Office.swift` applies them and keeps the log.

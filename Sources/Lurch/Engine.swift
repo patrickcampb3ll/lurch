@@ -44,6 +44,7 @@ final class Engine: ObservableObject {
     let freezer: Freezer
     let keeper: Keeper
     let baiter: Baiter
+    let inspector: Inspector
     private let updater: Updater
     private let scout: Scout
     var onWish: ((String, String, Issue) -> Void)?
@@ -100,6 +101,7 @@ final class Engine: ObservableObject {
         freezer = Freezer(folder: folder, sentry: sentry)
         keeper = Keeper(folder: folder, home: Gatekeeper.home, freezer: freezer)
         baiter = Baiter(folder: folder, sentry: sentry)
+        inspector = Inspector(baiter: baiter)
         updater = Updater(folder: folder)
         chronicle = Chronicle(folder: folder)
         history = History(file: folder.appendingPathComponent("history.jsonl"))

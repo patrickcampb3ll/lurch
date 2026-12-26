@@ -16,7 +16,7 @@ Every second Lurch looks at what has started, who signed it, and what started it
 
 **Allow** means he won't mention that same thing again. **Stop It** ends the program and whatever it started. He stops one by himself only with [Act on His Own](#on-his-own) turned on, and only in clear cases.
 
-**What this is not:** a replacement for the protection built into macOS, so leave that on. Lurch sees a program just after it starts and can't block it beforehand. Something no agent started that is over in less than a second can slip past, and so can malware that behaves like an ordinary signed app. He doesn't look inside web pages or scan files.
+**What this is not:** a replacement for the protection built into macOS, so leave that on. Lurch sees a program just after it starts and can't block it beforehand. Something no agent started that is over in less than a second can slip past, and so can malware that behaves like an ordinary signed app. He doesn't look inside web pages or check files for malware.
 
 ## AI agents
 
@@ -55,6 +55,27 @@ Choose **What Your Agents Did** in the gear menu for a timeline of every program
 ![The timeline](images/timeline.png)
 
 Commands are never written down, because they can hold passwords. He keeps the program's name, a word such as `commit` or the name of a script, and the site's name without the rest of the address. Sites are read from commands such as `curl`, `git` and `ssh`. For everything else he notes the addresses a program was connected to. A connection that lasts a few milliseconds can be missed, and so can a theft through a place the agent already uses, such as GitHub.
+
+An .env file counts as a secret in the timeline when a program is pointed at one. Agents read those all day for good reasons, so he only tells you when a program such as `curl` or `scp` is about to send one out. **Ask Me First** doesn't ask about them. Text handed on through a pipe, as in `cat .env | curl …`, and a whole folder that holds one aren't recognised.
+
+### Checkup
+
+Choose **Checkup** in the gear menu to see what an AI agent on this Mac could reach. He looks when you open it, not before, and macOS may ask whether Lurch may open your Documents, Desktop or Downloads folder. It shows:
+
+- **Secrets within reach:** private SSH keys, Amazon and Google cloud keys, GitHub's sign-in, `.netrc`, `.gnupg`, Chrome's password and sign-in files, and .env files in your projects.
+- **Tools and hooks** in the settings of Claude, Claude Code, Codex, Cursor and Gemini.
+- **Permission questions** that the settings of Claude Code, Codex or Gemini switch off, hand to another AI, or skip for any command.
+
+Each line says what you can do about it. **Copy Summary** copies counts only, without names of files, projects, tools or agents.
+
+He goes by names, places and settings, so some things stay unknown:
+
+- He can't tell whether a key has a passphrase or still works, or whether Chrome has any passwords saved.
+- An SSH key counts when it is named like one (`id_…`, `.pem`, `.key`) or has a `.pub` file beside it. Another name is missed.
+- A mode chosen on the command line can't be seen, and settings inside a project aren't read. Newer versions of Claude Code may start in a mode where another AI answers most questions, also when the settings say nothing.
+- Permission settings of Cursor and the Claude app aren't read.
+- .env files are looked for in Git projects in your home folder, up to five folders down and six more inside a project. Hidden folders, `Library`, `node_modules`, build folders, Music, Movies and Pictures are skipped, and so are templates such as `.env.example`. The search stops after 300,000 files or about 20 seconds, and the window says so.
+- His own bait is left out.
 
 ### Set out bait
 
@@ -189,6 +210,8 @@ With **Ask Me First**, he is told what the agent wants to do, decides on this Ma
 For **Watch for Scams** he reads the addresses and titles of pages Chrome has just opened, and what you copy in a browser, compares them on this Mac and forgets them. Text that a password manager marks as secret is never read. Sites that may send notifications, and pages you allow, are kept only as fingerprints; your search engine and start page are kept by name.
 
 He also reads the settings files of those agents, to see their tools. He keeps the name of each tool and of the program it runs, and a fingerprint to notice changes, never the keys that may be in there.
+
+For the **Checkup** he lists folders and reads the settings files of your agents. He never opens a secret or an .env file, not even the first bytes. What he finds stays in the window until you quit Lurch; it isn't written down or sent. He only remembers that you have opened it once.
 
 With **Set Out Bait** he keeps where his fake keys are, and when one is read he looks in the last minutes of your agents' session records for its name. What you paste in **Is This a Scam?** stays in that window and is never written down.
 

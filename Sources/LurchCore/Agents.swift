@@ -57,8 +57,84 @@ public enum Agents {
         return what
     }
 
+    // MARK: .env files. Agents read them all day for good reasons, so they are no `secret`: reading one is only noted.
+
+    public static let envFile = "an .env file"
+
+    /// `.env`, `.env.local`, but no template.
+    static func isEnv(_ name: String) -> Bool {
+        let n = name.lowercased()
+        guard n == ".env" || n.hasPrefix(".env.") else { return false }
+        return !n.split(separator: ".").contains { ["example", "sample", "template"].contains($0) }
+    }
+    /// Whether this word of a command is a file of that kind here, and not an address.
+    private static func isEnvPath(_ s: Substring) -> Bool {
+        s.count < 1000 && !s.contains("://") && !s.contains(":") && isEnv(String(s.split(separator: "/").last ?? ""))
+    }
+
+    /// It was pointed at an .env file, for whatever reason.
+    static func readsEnv(_ p: Program) -> Bool {
+        guard name(of: p) == nil, !Rules.shells.contains(p.name), !Bait.harmless.contains(p.name) else { return false }
+        var args = Array(p.arguments.dropFirst())
+        // What to look for, not where.
+        if ["grep", "egrep", "fgrep", "rg", "ag"].contains(p.name), let i = args.firstIndex(where: { !$0.hasPrefix("-") }) { args.remove(at: i) }
+        var isLeftOut = false       // the word after --exclude
+        for a in args {
+            if isLeftOut { isLeftOut = false; continue }
+            if a.hasPrefix("--exclude") || a.hasPrefix("--ignore") { isLeftOut = !a.contains("="); continue }
+            if a.hasPrefix("http://") || a.hasPrefix("https://") { continue }
+            if isEnvPath(a[...]) || a.split(whereSeparator: { $0 == "@" || $0 == "=" }).last.map(isEnvPath) == true { return true }
+        }
+        return false
+    }
+
+    /// It is about to send one to another computer. Fetching one, or leaving it out of a copy, is something else.
+    static func sendsEnv(_ p: Program) -> Bool {
+        let args = Array(p.arguments.dropFirst()), sites = Deed.sites(p.name, args)
+        guard sites.isEmpty || sites.contains(where: { !Contacts.isHere($0) }) else { return false }
+        switch p.name {
+        case "curl":
+            return args.indices.contains { i in
+                let a = args[i]
+                if i > 0, ["-T", "--upload-file"].contains(args[i - 1]) { return isEnvPath(a[...]) }
+                if a.hasPrefix("-T"), isEnvPath(a.dropFirst(2)) { return true }
+                // -d @.env, -F file=@.env;type=text/plain, -F file=<.env
+                return a.firstIndex(where: { $0 == "@" || $0 == "<" }).map { isEnvPath(a[a.index(after: $0)...].prefix { $0 != ";" }) } ?? false
+            }
+        case "wget":
+            return args.indices.contains { i in
+                ["--post-file", "--body-file"].contains { args[i].hasPrefix($0 + "=") && isEnvPath(args[i].dropFirst($0.count + 1)) || i > 0 && args[i - 1] == $0 && isEnvPath(args[i][...]) }
+            }
+        case "nc", "ncat": return args.contains { isEnvPath($0[...]) }
+        case "scp", "rsync":
+            // The last word is where to, the others are what.
+            let long: Set<String> = ["--exclude", "--include", "--filter", "--exclude-from", "--include-from", "--files-from", "--rsh"]
+            let short: Set<Character> = p.name == "scp" ? ["c", "D", "F", "i", "J", "l", "o", "P", "S", "X"] : ["e", "f"]
+            var words: [String] = [], i = 0
+            while i < args.count {
+                let a = args[i]
+                if a.hasPrefix("--") { i += long.contains(a) ? 2 : 1; continue }
+                if a.hasPrefix("-") { i += a.last.map(short.contains) == true ? 2 : 1; continue }
+                words.append(a)
+                i += 1
+            }
+            guard let to = words.popLast(), to.hasPrefix("rsync://") || to.hasPrefix("scp://") || to.firstIndex(of: ":").map({ !to[..<$0].contains("/") }) == true else { return false }
+            return words.contains { isEnvPath($0[...]) }
+        default: return false
+        }
+    }
+
     public static func check(_ p: Program, agent: String, home: String) -> Finding? {
-        guard let what = touched(p, agent: agent, home: home) else { return nil }
+        guard let what = touched(p, agent: agent, home: home) else {
+            guard name(of: p) == nil, sendsEnv(p) else { return nil }
+            var f = Finding(kind: .agentSecrets, program: p.path, title: "\(agent) may be sending out \(envFile)",
+                body: "It started \(p.name), which was pointed at \(envFile). Those often hold keys and passwords.",
+                advice: "If you asked for this, choose Allow. If not, a web page or file may have tricked it: choose Stop It, end the agent's session, and replace the keys in that file.",
+                key: "agentSecrets|\(agent)|\(p.name)|\(envFile)")
+            // Not the file: every other page mentions one.
+            f.needles = Deed.sites(p.name, Array(p.arguments.dropFirst()))
+            return f
+        }
         let sends = ["curl", "wget", "nc", "ncat", "scp", "sftp", "rsync"].contains(p.name)
         var f = Finding(kind: .agentSecrets, program: p.path,
             title: sends ? "\(agent) may be sending out \(what)" : "\(agent) is reaching for \(what)",
@@ -78,6 +154,11 @@ public struct AgentTool: Codable, Equatable {
     public var runs: String         // the program's name or the service's host, never the arguments: they can hold keys
     public var mark: String         // changes when anything about it changes
     public var id: String { "\(file)|\(name)" }
+
+    /// Where agents keep them, in the home folder.
+    public static let places: [(file: String, agent: String)] = [("/.claude.json", "Claude Code"), ("/.claude/settings.json", "Claude Code"), ("/.cursor/mcp.json", "Cursor"),
+                                ("/.gemini/settings.json", "Gemini"), ("/Library/Application Support/Claude/claude_desktop_config.json", "Claude"),
+                                ("/.codex/config.toml", "Codex")]
 
     /// The mark a hook with this command has.
     public static func mark(ofHook command: String) -> String { mark(command) }

@@ -18,14 +18,14 @@ cat > "$app/Contents/Info.plist" <<P
 <key>CFBundleName</key><string>Lurch</string>
 <key>CFBundleExecutable</key><string>Lurch</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.17</string>
-<key>CFBundleVersion</key><string>18</string>
+<key>CFBundleShortVersionString</key><string>0.18</string>
+<key>CFBundleVersion</key><string>19</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>LSUIElement</key><true/>
-<key>NSDocumentsFolderUsageDescription</key><string>Lurch copies the projects your agents work in, so you can undo what they did.</string>
-<key>NSDesktopFolderUsageDescription</key><string>Lurch copies the projects your agents work in, so you can undo what they did.</string>
-<key>NSDownloadsFolderUsageDescription</key><string>Lurch looks for unfinished downloads before it restarts Chrome.</string>
+<key>NSDocumentsFolderUsageDescription</key><string>Lurch copies the projects your agents work in, so you can undo what they did. The Checkup looks for .env files in your projects, without opening them.</string>
+<key>NSDesktopFolderUsageDescription</key><string>Lurch copies the projects your agents work in, so you can undo what they did. The Checkup looks for .env files in your projects, without opening them.</string>
+<key>NSDownloadsFolderUsageDescription</key><string>Lurch looks for unfinished downloads before it restarts Chrome. The Checkup looks for .env files in your projects, without opening them.</string>
 </dict></plist>
 P
 icons=dist/AppIcon.iconset

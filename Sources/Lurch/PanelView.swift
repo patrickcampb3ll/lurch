@@ -168,7 +168,7 @@ struct PanelView: View {
                 Toggle("Notifications", isOn: $notify)
                 Toggle("Open at Login", isOn: $atLogin)
                 Divider()
-                Button("Sice It, $19…", action: sice)
+                Button("Pay for Lurch, $19…", action: pay)
                 Button("Quit Lurch") { NSApp.terminate(nil) }
             } label: {
                 Image(systemName: "gearshape").foregroundStyle(Style.text)
@@ -182,7 +182,7 @@ struct PanelView: View {
         }
     }
 
-    private func sice() {
+    private func pay() {
         if let u = URL(string: "https://paypal.me/patrickcampb3ll/19USD") { NSWorkspace.shared.open(u) }
     }
 

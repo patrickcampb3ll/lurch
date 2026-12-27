@@ -57,6 +57,7 @@ public struct Finding: Equatable {
     public var isMild = false           // normal most of the time
     public var isClear = false          // no honest reason for it
     public var help: String?            // where to put it right
+    public var site: String?            // the site it is about, for showing only
     var line: String?
     var source: String?                 // what probably gave the agent the idea
     public init(kind: Kind, program: String, title: String, body: String, advice: String, key: String) {
@@ -68,7 +69,7 @@ public struct Finding: Equatable {
 
     public func adding(_ more: String) -> Finding {
         var f = Finding(kind: kind, program: program, title: title, body: body + " " + more, advice: advice, key: key)
-        (f.agent, f.needles, f.isMild, f.isClear, f.help, f.line, f.source) = (agent, needles, isMild, isClear, help, line, Trail.place(more) ?? source)
+        (f.agent, f.needles, f.isMild, f.isClear, f.help, f.site, f.line, f.source) = (agent, needles, isMild, isClear, help, site, line, Trail.place(more) ?? source)
         return f
     }
 

@@ -1,5 +1,9 @@
 # Changes
 
+## Unreleased
+
+- **Show Me** on alerts about Chrome's settings shows what to do. The steps stay on the screen above Chrome, with the address of the right page to copy, and Chrome opens in the profile it is about. Before, the steps vanished when Chrome came forward.
+
 ## 0.17.1
 
 - When Lurch restarts Chrome on his own and Chrome was in front, it comes back in front. Before, another app was left there.

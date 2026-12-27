@@ -44,6 +44,17 @@ public struct RestartPolicy {
     /// Chrome's name for a download that isn't finished.
     public static func isDownloading(openFiles: [String]) -> Bool { openFiles.contains { $0.lowercased().hasSuffix(".crdownload") } }
 
+    /// Whether this Chrome, or a helper of it, keeps the Mac awake, from the list of `pmset -g assertions`.
+    /// Another Chrome, such as one that a tool started, doesn't count. One that can't be placed does.
+    public static func isBusy(_ chrome: Int32, assertions: String, parent: (Int32) -> Int32?) -> Bool {
+        assertions.split(separator: "\n").contains { line in
+            guard let name = line.range(of: "(Google Chrome") else { return false }
+            guard let pid = line[..<name.lowerBound].split(separator: " ").last.flatMap({ Int32($0) }) else { return true }
+            let owner = line[name.lowerBound...].hasPrefix("(Google Chrome)") ? pid : parent(pid)     // a helper's is above it
+            return owner == nil || owner == chrome
+        }
+    }
+
     public func mayRestart(_ f: Facts) -> Bool {
         isDue(openFor: f.openFor, tooBig: f.tooBig, bytes: f.bytes, settledBytes: f.settledBytes)
             && f.awayFor >= awayFor && !f.busy && f.downloading == false && f.openProfiles == 1

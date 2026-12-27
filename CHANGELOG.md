@@ -8,6 +8,7 @@
 - Fewer questions from macOS. Lurch never asks for your Downloads folder any more, and asks for Documents and Desktop only when you turn on **Undo What an Agent Did** or tell the Checkup to look there.
 - When a program runs from Documents, Desktop, Downloads, iCloud Drive or another disk, he asks macOS who signed it instead of opening its file, which made macOS ask you.
 - He notices a running Chrome download in any folder, not only in Downloads.
+- A call or video in another Chrome, such as one that a tool started, no longer keeps him from looking after yours.
 - Undo no longer copies projects that are in Downloads.
 
 ## 0.17.1

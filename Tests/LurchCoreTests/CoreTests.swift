@@ -143,6 +143,18 @@ final class CoreTests: XCTestCase {
         f = ok; f.openProfiles = 2; XCTAssertFalse(p.mayRestart(f)); XCTAssertNotNil(p.obstacle(f))
     }
 
+    func testOnlyACallInThatChromeCounts() {
+        let list = "   pid 23394(Claude): [0x1] 68:32:30 NoIdleSleepAssertion named: \"Electron\"\n"
+            + "   pid 57920(Google Chrome): [0x2] 00:26:53 NoIdleSleepAssertion named: \"WebRTC has active PeerConnections\"  "
+        let helper = list.replacingOccurrences(of: "(Google Chrome)", with: "(Google Chrome Helper (Renderer))")
+        XCTAssertTrue(RestartPolicy.isBusy(57920, assertions: list) { _ in 1 })
+        XCTAssertFalse(RestartPolicy.isBusy(100, assertions: list) { _ in 77 }, "another Chrome, whoever started it")
+        XCTAssertTrue(RestartPolicy.isBusy(100, assertions: helper) { [57920: 100][$0] }, "its own helper")
+        XCTAssertFalse(RestartPolicy.isBusy(100, assertions: helper) { [57920: 200][$0] }, "another's helper")
+        XCTAssertTrue(RestartPolicy.isBusy(100, assertions: helper) { _ in nil }, "can't be placed")
+        XCTAssertFalse(RestartPolicy.isBusy(100, assertions: "   pid 1(Claude): x") { _ in 1 })
+    }
+
     func testRestartsForSizeDoNotGoRoundInCircles() {
         let p = RestartPolicy()
         var f = RestartPolicy.Facts(openFor: 7200, awayFor: 3600, busy: false, downloading: false, openProfiles: 1)

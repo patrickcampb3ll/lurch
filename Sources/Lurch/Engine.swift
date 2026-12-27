@@ -335,9 +335,9 @@ final class Engine: ObservableObject {
 
     private func lookAfter(_ e: CPUWatch.Episode, now: Double, chrome: Chrome?) {
         let id = e.proc.id
-        guard onHisOwn, chrome != nil, tabs.contains(id) else { return }
+        guard onHisOwn, let chrome, tabs.contains(id) else { return }
         func may() -> Bool {
-            tabPolicy.mayStop(busyFor: now - e.since, awayFor: System.secondsAway, chromeBusy: Chrome.isBusy,
+            tabPolicy.mayStop(busyFor: now - e.since, awayFor: System.secondsAway, chromeBusy: chrome.isBusy,
                               spared: e.ignored || memo.sparedProcs.contains(id.key), stopsToday: memo.stops.count)
         }
         guard System.secondsAway >= tabPolicy.awayFor, may(), may() else { return }     // still away, a moment later?

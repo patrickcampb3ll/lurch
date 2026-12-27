@@ -611,6 +611,8 @@ final class Sentry {
     }
 
     private func maker(_ pid: Int32, _ path: String) -> (Maker, String?) {
+        // Checking the file there would make macOS ask the user, so the kernel has to do.
+        if Guarded.has(path, home: NSHomeDirectory()) { return System.signature(pid) ?? (.unknown, nil) }
         var s = stat()
         let stamp = stat(path, &s) == 0 ? "\(s.st_ino)/\(s.st_mtimespec.tv_sec)/\(s.st_size)" : ""
         if !stamp.isEmpty, let m = makers[path], m.stamp == stamp { return (m.maker, m.team) }
@@ -630,6 +632,7 @@ final class Sentry {
     static func maker(ofFile path: String) -> Maker { signer(ofFile: path).0 }
 
     static func signer(ofFile path: String) -> (Maker, String?) {
+        guard !Guarded.has(URL(fileURLWithPath: path).resolvingSymlinksInPath().path, home: NSHomeDirectory()) else { return (.unknown, nil) }
         var code: SecStaticCode?
         guard SecStaticCodeCreateWithPath(URL(fileURLWithPath: path) as CFURL, [], &code) == errSecSuccess, let code else { return (.unknown, nil) }
         var info: CFDictionary?

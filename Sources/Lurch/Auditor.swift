@@ -339,7 +339,7 @@ final class Auditor: NSObject, URLSessionDelegate {
         s.macOS = "\(v.majorVersion).\(v.minorVersion)" + (v.patchVersion > 0 ? ".\(v.patchVersion)" : "")
         s.lurch = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
         if let c = Chrome.running(System.processes()) {
-            let info = NSDictionary(contentsOfFile: c.appPath + "/Contents/Info.plist")
+            let info = Guarded.has(c.appPath, home: NSHomeDirectory()) ? nil : NSDictionary(contentsOfFile: c.appPath + "/Contents/Info.plist")
             s.chromeInstalled = info?["CFBundleShortVersionString"] as? String
             // The version that is running is in the path of Chrome's helpers.
             for p in Sentry.list() where p.ppid == c.main.id.pid {

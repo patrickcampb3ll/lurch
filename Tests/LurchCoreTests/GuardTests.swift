@@ -97,4 +97,23 @@ final class GuardTests: XCTestCase {
         XCTAssertFalse(a.finding(maker: .developer, changed: false, home: home).advice.contains("Malware"))
         XCTAssertNotEqual(a.finding(maker: .apple, changed: false, home: home).key, changed.finding(maker: .apple, changed: true, home: home).key)
     }
+
+    func testTheKernelKnowsWhoSignedIt() {
+        // As read from Finder, Chrome and a program signed by nobody.
+        XCTAssertEqual(Maker(flags: 0x2601_7b01, category: 1), .apple)
+        XCTAssertEqual(Maker(flags: 0x2201_7b01, category: 6), .developer)
+        XCTAssertEqual(Maker(flags: 0x2202_0201, category: 10), .unverified)
+        XCTAssertEqual(Maker(flags: 0x2201_7b01, category: 4), .appStore)
+        XCTAssertEqual(Maker(flags: 0x2201_7b00, category: 6), .unverified, "no longer valid")
+        XCTAssertEqual(Maker(flags: 0, category: 0), .unverified)
+    }
+
+    func testFoldersMacOSAsksAbout() {
+        for p in ["/Users/me/Downloads/x", "/Users/me/Documents/shop/node_modules/a/b", "/Users/me/desktop/x", "/Volumes/Stick/x", "/Users/me/Library/Mobile Documents/a/x"] {
+            XCTAssertTrue(Guarded.has(p, home: "/Users/me"), p)
+        }
+        for p in ["/Applications/A.app/Contents/MacOS/A", "/Users/me/Documents2/x", "/Users/me/code/x", "/usr/bin/true", "/private/tmp/x"] {
+            XCTAssertFalse(Guarded.has(p, home: "/Users/me"), p)
+        }
+    }
 }

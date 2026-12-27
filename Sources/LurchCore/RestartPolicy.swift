@@ -46,6 +46,12 @@ public struct RestartPolicy {
         isDue(openFor: f.openFor, tooBig: f.tooBig, bytes: f.bytes, settledBytes: f.settledBytes)
             && f.awayFor >= awayFor && !f.busy && f.downloading == false && f.openProfiles == 1
     }
+
+    /// When Chrome closes, macOS puts some other app in front. Chrome goes back there if that is where
+    /// it was, unless someone has typed or clicked since: then what they chose stays.
+    public static func comesBackInFront(wasInFront: Bool, sinceTouch: TimeInterval, sinceAsked: TimeInterval) -> Bool {
+        wasInFront && sinceTouch > sinceAsked
+    }
 }
 
 /// When Lurch may stop a busy Chrome tab on his own: only while nobody is here.

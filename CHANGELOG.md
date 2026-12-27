@@ -1,5 +1,9 @@
 # Changes
 
+## 0.17.1
+
+- When Lurch restarts Chrome on his own and Chrome was in front, it comes back in front. Before, another app was left there.
+
 ## 0.17
 
 - Recommends a restart when the Mac has been on for more than seven days. The panel shows how long it has been.

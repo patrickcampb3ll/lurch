@@ -72,4 +72,11 @@ enum System {
         if Chrome.testFolder != nil, let t = Switch.text("pretendAway") { return Double(t) ?? 0 }
         return CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
     }
+
+    /// Since the last key or click. Moving the mouse doesn't count.
+    static var secondsSinceTouch: TimeInterval {
+        if Chrome.testFolder != nil, let t = Switch.text("pretendAway") { return Double(t) ?? 0 }
+        return [CGEventType.keyDown, .leftMouseDown, .rightMouseDown]
+            .map { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) }.min() ?? 0
+    }
 }

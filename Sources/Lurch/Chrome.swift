@@ -52,12 +52,14 @@ struct Chrome {
     var facts: RestartPolicy.Facts {
         .init(openFor: main.id.startDate.map { Date().timeIntervalSince($0) } ?? 0,
               awayFor: System.secondsAway,
-              busy: Self.isBusy,
+              busy: isBusy,
               downloading: Self.isDownloading(main.id.pid), openProfiles: Self.openProfiles)
     }
 
     /// Playing, in a call, or otherwise keeping the Mac awake.
-    static var isBusy: Bool { System.run("/usr/bin/pmset", ["-g", "assertions"]).contains("(Google Chrome") }
+    var isBusy: Bool {
+        RestartPolicy.isBusy(main.id.pid, assertions: System.run("/usr/bin/pmset", ["-g", "assertions"])) { System.process($0)?.ppid }
+    }
 
     /// Chrome keeps the file of a running download open. Asking which files are open needs no permission,
     /// and works for any download folder. nil when it can't be told.

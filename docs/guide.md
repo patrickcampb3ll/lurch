@@ -60,7 +60,7 @@ An .env file counts as a secret in the timeline when a program is pointed at one
 
 ### Checkup
 
-Choose **Checkup** in the gear menu to see what an AI agent on this Mac could reach. He looks when you open it, not before. He searches Documents and Desktop only after you press **Also Look in Documents and Desktop**, and macOS then asks you about each. He never searches Downloads. It shows:
+Choose **Checkup** in the gear menu to see what an AI agent on this Mac could reach. He looks when you open it, not before. He searches Documents and Desktop only after you press **Also Look in Desktop and Documents**, and macOS then asks you about each. He never searches Downloads. It shows:
 
 - **Secrets within reach:** private SSH keys, Amazon and Google cloud keys, GitHub's sign-in, `.netrc`, `.gnupg`, Chrome's password and sign-in files, and .env files in your projects.
 - **Tools and hooks** in the settings of Claude, Claude Code, Codex, Cursor and Gemini.

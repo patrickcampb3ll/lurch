@@ -188,6 +188,7 @@ public enum Checkup {
             }
         }
         s.looked = all.count
+        s.leftOut.sort()        // the disk gives them in any order
         s.with = all.filter { $0.count > 0 }.sorted { ($0.name.lowercased(), $0.count) < ($1.name.lowercased(), $1.count) }
         return s
     }

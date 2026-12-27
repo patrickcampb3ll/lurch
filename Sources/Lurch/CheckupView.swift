@@ -35,10 +35,17 @@ final class Inspector: ObservableObject {
         }
     }
 
-    private static let eyes = Checkup.Eyes(list: list, settings: { path in
+    private static let eyes = Checkup.Eyes(list: { isBehindALink($0) ? .refused : list($0) }, settings: { path in
+        if isBehindALink(path) { return .refused }
         if let d = FileManager.default.contents(atPath: path) { return .data(d) }
         return access(path, F_OK) == 0 || errno != ENOENT ? .refused : .missing
     }, clock: { ProcessInfo.processInfo.systemUptime })
+
+    /// Settings kept in Documents, with a link to them where the agent looks: opening those would make macOS ask.
+    private static func isBehindALink(_ path: String) -> Bool {
+        func real(_ p: String) -> String { URL(fileURLWithPath: p).resolvingSymlinksInPath().path }
+        return Guarded.isBehindALink(path, real: real(path), home: Gatekeeper.home, realHome: real(Gatekeeper.home))
+    }
 
     /// Names only. A link counts as the file it leads to, and one to a folder isn't followed.
     private static func list(_ path: String) -> Checkup.Listing {

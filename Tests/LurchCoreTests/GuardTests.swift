@@ -116,4 +116,16 @@ final class GuardTests: XCTestCase {
             XCTAssertFalse(Guarded.has(p, home: "/Users/me"), p)
         }
     }
+
+    func testALinkIntoAFolderMacOSAsksAbout() {
+        func behind(_ p: String, _ real: String, home: String = "/Users/me", realHome: String = "/Users/me") -> Bool { Guarded.isBehindALink(p, real: real, home: home, realHome: realHome) }
+        XCTAssertTrue(behind("/Users/me/.claude/settings.json", "/Users/me/Documents/dotfiles/settings.json"))
+        XCTAssertTrue(behind("/Users/me/.ssh", "/Users/me/Documents"), "the folder itself")
+        XCTAssertTrue(behind("/Users/me/.ssh", "/Volumes/Stick/ssh"))
+        XCTAssertFalse(behind("/Users/me/.ssh", "/Users/me/.ssh"))
+        XCTAssertFalse(behind("/Users/me/.ssh", "/Users/me/code/dotfiles/ssh"))
+        XCTAssertFalse(behind("/Users/me/Documents/p", "/Users/me/Documents/p"), "looked in only when told")
+        XCTAssertFalse(behind("/Volumes/Big/me/.ssh", "/Volumes/Big/me/.ssh", home: "/Volumes/Big/me", realHome: "/Volumes/Big/me"), "a home on another disk")
+        XCTAssertTrue(behind("/tmp/h/.ssh", "/private/tmp/h/Desktop/ssh", home: "/tmp/h", realHome: "/private/tmp/h"))
+    }
 }

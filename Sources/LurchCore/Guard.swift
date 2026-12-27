@@ -30,6 +30,10 @@ public enum Guarded {
         let path = path.lowercased(), home = home.lowercased()       // as the disk sees it
         return path.hasPrefix("/volumes/") || folders.contains { path.hasPrefix(home + "/" + $0.lowercased() + "/") }
     }
+    /// The way there looks harmless, but a link on it leads into one of them. `real` and `realHome` are without links.
+    public static func isBehindALink(_ path: String, real: String, home: String, realHome: String) -> Bool {
+        !has(path + "/", home: home) && has(real + "/", home: realHome)
+    }
 }
 
 /// One running program as the guard sees it.

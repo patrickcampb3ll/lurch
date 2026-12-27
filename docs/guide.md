@@ -76,6 +76,7 @@ He goes by names, places and settings, so some things stay unknown:
 - Permission settings of Cursor and the Claude app aren't read.
 - .env files are looked for in Git projects in your home folder, up to five folders down and six more inside a project. Hidden folders, `Library`, `node_modules`, build folders, Music, Movies and Pictures are skipped, and so are templates such as `.env.example`. The search stops after 300,000 files or about 20 seconds, and the window says so.
 - His own bait is left out.
+- Agent settings or key folders that are only links into Documents, Desktop, Downloads or iCloud Drive aren't read, because macOS would ask. The window says which.
 
 ### Set out bait
 
@@ -211,7 +212,7 @@ For **Watch for Scams** he reads the addresses and titles of pages Chrome has ju
 
 He also reads the settings files of those agents, to see their tools. He keeps the name of each tool and of the program it runs, and a fingerprint to notice changes, never the keys that may be in there.
 
-For the **Checkup** he lists folders and reads the settings files of your agents. He never opens a secret or an .env file, not even the first bytes. What he finds stays in the window until you quit Lurch; it isn't written down or sent. He only remembers that you have opened it once.
+For the **Checkup** he lists folders and reads the settings files of your agents. He never opens a secret or an .env file, not even the first bytes. What he finds stays in the window until you quit Lurch; it isn't written down or sent. He only remembers that you have opened it, and whether you told him to look in Documents and Desktop. After that he looks there each time you open it.
 
 With **Set Out Bait** he keeps where his fake keys are, and when one is read he looks in the last minutes of your agents' session records for its name. What you paste in **Is This a Scam?** stays in that window and is never written down.
 

@@ -18,14 +18,18 @@ public enum Copies {
         let cwd = (cwd as NSString).standardizingPath, home = (home as NSString).standardizingPath
         guard cwd.hasPrefix(home + "/") else { return nil }
         let parts = cwd.dropFirst(home.count + 1).split(separator: "/").map(String.init)
-        guard let first = parts.first, !first.hasPrefix("."), !["Library", "Applications"].contains(first) else { return nil }
-        let shared: Set<String> = ["Documents", "Desktop", "Downloads", "Movies", "Music", "Pictures", "Public"]
+        // Nor Downloads: macOS would ask about that folder too, and projects are rarely kept there.
+        guard let first = parts.first, !first.hasPrefix("."), !["Library", "Applications", "Downloads"].contains(first) else { return nil }
+        let shared: Set<String> = ["Documents", "Desktop", "Movies", "Music", "Pictures", "Public"]
         func may(_ n: Int) -> Bool { !(n == 1 && shared.contains(first)) }
         func path(_ n: Int) -> String { home + "/" + parts.prefix(n).joined(separator: "/") }
         // The outermost project: one inside another is part of it.
         for n in 1...parts.count where may(n) && isProject(path(n)) { return path(n) }
         return nil
     }
+
+    /// Folders macOS asks about, where projects often are.
+    public static let guarded = ["Documents", "Desktop"]
 
     public struct Item: Equatable {
         public enum Kind { case folder, file, link }

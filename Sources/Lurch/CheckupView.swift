@@ -8,6 +8,7 @@ final class Inspector: ObservableObject {
     @Published private(set) var isLooking = false
     @Published private(set) var wasOpened = UserDefaults.standard.bool(forKey: "checkupOpened")
 
+    private var mayLookThere = Switch.text("supportDir") == nil && UserDefaults.standard.bool(forKey: "checkupEverywhere")
     private let baiter: Baiter
     private let queue = DispatchQueue(label: "checkup", qos: .userInitiated)
     init(baiter: Baiter) { self.baiter = baiter }
@@ -18,12 +19,18 @@ final class Inspector: ObservableObject {
         if Switch.text("supportDir") == nil { UserDefaults.standard.set(true, forKey: "checkupOpened") }
     }
 
-    func look() {
+    /// `alsoGuarded`: the user pressed the button for Documents and Desktop. Remembered, since macOS asks only once.
+    func look(alsoGuarded: Bool = false) {
         guard !isLooking, Gatekeeper.mayTouchAgents else { return }
+        if alsoGuarded {
+            mayLookThere = true
+            if Switch.text("supportDir") == nil { UserDefaults.standard.set(true, forKey: "checkupEverywhere") }
+        }
+        let everywhere = mayLookThere
         isLooking = true
         queue.async { [self] in
             let managed = Gatekeeper.testFolder == nil ? "/Library/Application Support/ClaudeCode/managed-settings.json" : nil
-            let r = Checkup.look(home: Gatekeeper.home, eyes: Self.eyes, bait: baiter.places, ownHook: Sentry.ownHook, managed: managed)
+            let r = Checkup.look(home: Gatekeeper.home, eyes: Self.eyes, bait: baiter.places, ownHook: Sentry.ownHook, managed: managed, alsoGuarded: everywhere)
             DispatchQueue.main.async { self.report = r; self.isLooking = false }
         }
     }
@@ -95,7 +102,7 @@ struct CheckupView: View {
             if let r = inspector.report {
                 if scrolls { ScrollView { found(r) }.frame(maxHeight: .infinity) } else { found(r) }
             } else {
-                Text(inspector.isLooking ? "Looking. If macOS asks about a folder, it is for .env files in your projects." : "Nothing looked at yet.")
+                Text(inspector.isLooking ? "Looking…" : "Nothing looked at yet.")
                     .foregroundStyle(Style.faint).multilineTextAlignment(.center).padding(20).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             Rectangle().fill(Style.line).frame(height: 1)
@@ -115,6 +122,10 @@ struct CheckupView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Not looked at").font(.headline)
                     ForEach(r.gaps, id: \.self) { Text($0).font(.callout).foregroundStyle(Style.faint) }
+                    if !r.leftOut.isEmpty {
+                        Button("Also Look in \(r.leftOut.joined(separator: " and "))") { inspector.look(alsoGuarded: true) }
+                            .controlSize(.small).disabled(inspector.isLooking).help("macOS asks you first")
+                    }
                 }
             }
         }

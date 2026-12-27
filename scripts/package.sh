@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 stage=$(mktemp -d)
-SIGN_ID=- UNIVERSAL=1 OUT="$stage/Lurch.app" scripts/build-app.sh
+REAL=1 SIGN_ID=- UNIVERSAL=1 OUT="$stage/Lurch.app" scripts/build-app.sh
 version=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$stage/Lurch.app/Contents/Info.plist")
 app="$stage/Lurch.app"
 if codesign -dvv "$app" 2>&1 | grep -q "^Authority="; then echo "signed with an identity: not for sharing"; exit 1; fi

@@ -186,8 +186,6 @@ struct PanelView: View {
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().tint(Style.text)
             .accessibilityLabel("Settings")
         }
-        // Asks for the Downloads folder now, while someone is here to answer.
-        .onChange(of: onHisOwn) { on in if on { DispatchQueue.global().async { _ = Chrome.downloading } } }
         .onChange(of: atLogin) { on in
             do { try on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister() } catch {}
             atLogin = SMAppService.mainApp.status == .enabled

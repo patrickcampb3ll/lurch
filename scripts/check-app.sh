@@ -3,6 +3,7 @@
 # Your own Chrome is not touched. Takes about a minute. Give a folder to keep the results.
 # The files stay in the system's temporary folder, which macOS clears by itself.
 cd "$(dirname "$0")/.."
+. scripts/test-copy.sh
 T=$(mktemp -d); app="$PWD/dist/Lurch.app"; bin="$app/Contents/MacOS/Lurch"
 chrome="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 trap 'pkill -f "$bin.*$T"; pkill -f -- "--user-data-dir=$T/"; kill $Y 2>/dev/null' EXIT

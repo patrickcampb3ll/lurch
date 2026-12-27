@@ -2,6 +2,7 @@
 # Acts out attacks, harmlessly, and checks that the built app notices each one. Takes under a minute.
 # Everything happens in a temporary folder; nothing is installed and no window asks for anything.
 cd "$(dirname "$0")/.."
+. scripts/test-copy.sh
 T=$(mktemp -d); app="$PWD/dist/Lurch.app"; bin="$app/Contents/MacOS/Lurch"
 trap 'pkill -f "$bin.*$T"; pkill -f "$T/"; kill $(jobs -p) 2>/dev/null' EXIT
 mkdir -p "$T/startup" "$T/web"

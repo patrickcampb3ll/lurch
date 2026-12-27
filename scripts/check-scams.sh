@@ -2,6 +2,7 @@
 # Plays tricks on a throwaway Chrome and a clipboard of its own: a fake Facebook page, a fake virus warning, pasted
 # commands, and settings that were taken over. The fake addresses lead only to this Mac. Under a minute.
 cd "$(dirname "$0")/.."
+. scripts/test-copy.sh
 T=$(mktemp -d); app="$PWD/dist/Lurch.app"; bin="$app/Contents/MacOS/Lurch"; chrome="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 trap 'pkill -f "$bin.*$T"; pkill -f -- "--user-data-dir=$T/"; pkill -f "$T/"; kill $(jobs -p) 2>/dev/null' EXIT
 fails=0; ok() { if [ "$1" = 0 ]; then echo "ok    $2"; else echo "FAIL  $2"; fails=1; fi; }

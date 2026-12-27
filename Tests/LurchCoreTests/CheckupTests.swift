@@ -94,10 +94,22 @@ final class CheckupTests: XCTestCase {
         let d = disk(["Documents/p/.git": "a worktree's", "Documents/p/.env": "", "Documents/p/node_modules/x/.env": "", "Documents/p/Build/.env": "", "Documents/p/.next/.env": "",
                       "Documents/p/sub/.git/HEAD": "", "Documents/p/sub/.env.production": "", "Documents/.git/HEAD": "", "Documents/.env": "", ".git/HEAD": "", ".env": "",
                       "Library/q/.git/HEAD": "", "Library/q/.env": "", "Pictures/A.photoslibrary/x": "", ".hidden/p/.git/HEAD": "", ".hidden/p/.env": ""])
-        let s = Checkup.search(home: home, eyes: d.eyes, limits: .init())
+        let s = Checkup.search(home: home, eyes: d.eyes, alsoGuarded: true, limits: .init())
         XCTAssertEqual(s.with, [.init(name: "p", count: 2)]); XCTAssertEqual(s.looked, 1)
         XCTAssertFalse(s.isCut || s.isDeep)
         for p in ["Library", "Pictures", ".hidden", "Documents/p/node_modules", "Documents/p/Build", "Documents/p/.git"] { XCTAssertFalse(d.listed.contains(home + "/" + p), p) }
+    }
+
+    func testAsksForNoFolderUnlessTold() {
+        let f = ["Documents/p/.git/HEAD": "", "Documents/p/.env": "", "Desktop/q/.git/HEAD": "", "Desktop/q/.env": "", "Downloads/r/.git/HEAD": "", "Downloads/r/.env": "", "code/s/.git/HEAD": "", "code/s/.env": ""]
+        func under(_ d: Disk, _ n: String) -> Bool { d.listed.contains { ($0 + "/").hasPrefix("\(home)/\(n)/") } }
+        let quiet = disk(f), r = Checkup.look(home: home, eyes: quiet.eyes)
+        for n in ["Documents", "Desktop", "Downloads"] { XCTAssertFalse(under(quiet, n), n) }
+        XCTAssertEqual(r.leftOut, ["Desktop", "Documents"]); XCTAssertEqual(r.projects, 1)
+        XCTAssertTrue(r.gaps.contains { $0.contains("Desktop and Documents") })
+        let told = disk(f), t = Checkup.look(home: home, eyes: told.eyes, alsoGuarded: true)
+        XCTAssertTrue(under(told, "Documents") && under(told, "Desktop")); XCTAssertFalse(under(told, "Downloads"))
+        XCTAssertEqual(t.leftOut, []); XCTAssertEqual(t.projects, 3)
     }
 
     func testSearchHasLimits() {
@@ -116,7 +128,7 @@ final class CheckupTests: XCTestCase {
     func testARefusedFolderIsSaid() {
         let d = disk(["Documents/p/.git/HEAD": "", "code/q/.git/HEAD": "", "code/q/r/s": ""])
         d.refused = [home + "/Documents", home + "/code/q/r"]
-        let r = Checkup.look(home: home, eyes: d.eyes)
+        let r = Checkup.look(home: home, eyes: d.eyes, alsoGuarded: true)
         XCTAssertEqual(r.gaps.count, 1)
         XCTAssertTrue(r.gaps[0].contains("Documents and 1 other folder"))
     }

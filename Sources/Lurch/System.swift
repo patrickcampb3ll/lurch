@@ -29,6 +29,21 @@ enum System {
 
     static func arguments(_ pid: Int32) -> String { run("/bin/ps", ["-ww", "-o", "args=", "-p", "\(pid)"]) }
 
+    /// The paths of the files a program has open. The files themselves aren't touched. nil when macOS doesn't say.
+    static func openFiles(_ pid: Int32) -> [String]? {
+        let one = MemoryLayout<proc_fdinfo>.stride, size = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, nil, 0)
+        guard size > 0 else { return nil }
+        var all = [proc_fdinfo](repeating: proc_fdinfo(), count: Int(size) / one + 64)       // it may open more meanwhile
+        let got = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, &all, Int32(all.count * one))
+        guard got > 0 else { return nil }
+        let paths: [String] = all.prefix(Int(got) / one).filter { $0.proc_fdtype == UInt32(PROX_FDTYPE_VNODE) }.compactMap { f in
+            var i = vnode_fdinfowithpath()
+            guard proc_pidfdinfo(pid, f.proc_fd, PROC_PIDFDVNODEPATHINFO, &i, Int32(MemoryLayout<vnode_fdinfowithpath>.size)) > 0 else { return nil }
+            return withUnsafeBytes(of: &i.pvip.vip_path) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+        }.filter { !$0.isEmpty }
+        return paths.isEmpty ? nil : paths      // a running app always has some
+    }
+
     /// Memory as Activity Monitor counts it, compressed and swapped parts included.
     static func footprint(_ pid: Int32) -> Double {
         var info = rusage_info_v4()
@@ -71,5 +86,12 @@ enum System {
         // Tests may pretend, but only with a throwaway Chrome.
         if Chrome.testFolder != nil, let t = Switch.text("pretendAway") { return Double(t) ?? 0 }
         return CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
+    }
+
+    /// Since the last key or click. Moving the mouse doesn't count.
+    static var secondsSinceTouch: TimeInterval {
+        if Chrome.testFolder != nil, let t = Switch.text("pretendAway") { return Double(t) ?? 0 }
+        return [CGEventType.keyDown, .leftMouseDown, .rightMouseDown]
+            .map { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) }.min() ?? 0
     }
 }

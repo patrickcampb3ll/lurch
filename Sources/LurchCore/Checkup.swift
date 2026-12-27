@@ -33,6 +33,7 @@ public enum Checkup {
         public var secrets: [Line] = [], tools: [Line] = [], questions: [Line] = []
         public var agents: [String] = []    // whose permission settings were read
         public var projects = 0
+        public var leftOut: [String] = []      // folders macOS asks about, not searched yet
         public var gaps: [String] = []      // what couldn't be looked at
         var plainGaps: [String] = []
 
@@ -43,7 +44,7 @@ public enum Checkup {
         }
         public static let unseen = "A mode chosen on the command line can't be seen, nor can settings inside a project. Newer versions of Claude Code may let another AI answer when nothing is set. I read this for Claude Code, Codex and Gemini only."
         public static let limit = "Judged by file names, places and settings. No secret was opened and nothing was sent. There may be more that I don't know of."
-        public var searched: String { "Looked for .env files in \(count(projects, "Git project")) in your home folder." }
+        public var searched: String { "Looked for .env files in \(count(projects, "Git project")) in your home folder, but not in Downloads." }
 
         /// Counts only: no file, project, tool, agent or user names.
         public var summary: String {
@@ -57,11 +58,13 @@ public enum Checkup {
 
     static func count(_ n: Int, _ one: String, _ many: String? = nil) -> String { "\(n) \(n == 1 ? one : many ?? one + "s")" }
 
+    /// `alsoGuarded`: Documents and Desktop too. macOS asks about those, so only when the user says so.
     /// `bait`: paths of Lurch's own fake keys. `managed`: Claude Code's settings from whoever manages this Mac.
-    public static func look(home: String, eyes: Eyes, bait: Set<String> = [], ownHook: String? = nil, managed: String? = nil, limits: Limits = Limits()) -> Report {
+    public static func look(home: String, eyes: Eyes, bait: Set<String> = [], ownHook: String? = nil, managed: String? = nil, alsoGuarded: Bool = false, limits: Limits = Limits()) -> Report {
         var r = Report()
         secrets(home, eyes, bait, &r)
-        let found = search(home: home, eyes: eyes, limits: limits)
+        let found = search(home: home, eyes: eyes, alsoGuarded: alsoGuarded, limits: limits)
+        r.leftOut = found.leftOut
         r.projects = found.looked
         if !found.with.isEmpty {
             let n = found.with.map(\.count).reduce(0, +), title = "\(count(n, ".env file")) in \(count(found.with.count, "project"))"
@@ -70,6 +73,7 @@ public enum Checkup {
         }
         settings(home, eyes, ownHook, managed, &r)
         func gap(_ s: String, plain: String? = nil) { r.gaps.append(s); r.plainGaps.append(plain ?? s) }
+        if !found.leftOut.isEmpty { gap("I haven't searched \(found.leftOut.joined(separator: " and ")) for .env files.") }
         if !found.refused.isEmpty || found.refusedDeeper > 0 {
             let n = found.refused.count + found.refusedDeeper
             gap(found.refused.isEmpty ? "macOS didn't let me look in \(count(n, "folder"))."
@@ -145,15 +149,15 @@ public enum Checkup {
     }
     struct Search: Equatable {
         struct Found: Equatable { var name: String; var count: Int }
-        var with: [Found] = [], looked = 0, refused: [String] = [], refusedDeeper = 0, isCut = false, isDeep = false
+        var with: [Found] = [], looked = 0, refused: [String] = [], refusedDeeper = 0, leftOut: [String] = [], isCut = false, isDeep = false
     }
 
     static let skipped: Set<String> = ["library", "applications", "node_modules", "bower_components", "build", "dist", "out", "target", "deriveddata", "pods", "carthage",
                                        "vendor", "venv", "__pycache__", "coverage"]
-    static let media: Set<String> = ["movies", "music", "pictures", "public"]      // no projects, and macOS asks about some
+    static let media: Set<String> = ["movies", "music", "pictures", "public", "downloads"]      // hardly any projects, and macOS asks about some
     static let packages: Set<String> = ["app", "photoslibrary", "musiclibrary", "tvlibrary", "bundle", "framework", "xcframework", "xcodeproj", "xcworkspace", "sparsebundle", "noindex"]
 
-    static func search(home: String, eyes: Eyes, limits: Limits) -> Search {
+    static func search(home: String, eyes: Eyes, alsoGuarded: Bool = false, limits: Limits) -> Search {
         var s = Search(), all: [Search.Found] = [], things = 0, spent = 0.0
         var line: [(path: String, project: Int?, depth: Int)] = [(home, nil, 0)], i = 0
         while i < line.count {      // the nearest folders first
@@ -169,7 +173,7 @@ public enum Checkup {
             things += entries.count
             var mine = project, deep = depth
             // The outermost project: one inside another is part of it. Home and Documents are none.
-            let isShared = depth == 1 && ["documents", "desktop", "downloads"].contains((path as NSString).lastPathComponent.lowercased())
+            let isShared = depth == 1 && ["documents", "desktop"].contains((path as NSString).lastPathComponent.lowercased())
             if mine == nil, !isHome, !isShared, entries.contains(where: { $0.name == ".git" }) {
                 (mine, deep) = (all.count, 0)
                 all.append(.init(name: (path as NSString).lastPathComponent, count: 0))
@@ -178,6 +182,7 @@ public enum Checkup {
             for e in entries where e.isFolder && !e.name.hasPrefix(".") {
                 let n = e.name.lowercased()
                 if skipped.contains(n) || packages.contains((n as NSString).pathExtension) || isHome && media.contains(n) { continue }
+                if isHome, !alsoGuarded, Copies.guarded.contains(where: { $0.lowercased() == n }) { s.leftOut.append(e.name); continue }
                 if deep >= (mine == nil ? limits.toProject : limits.inProject) { s.isDeep = true; continue }
                 line.append((path + "/" + e.name, mine, deep + 1))
             }

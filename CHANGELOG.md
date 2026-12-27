@@ -2,9 +2,16 @@
 
 ## 0.18
 
-- **Checkup**, in the gear menu: what an AI agent on this Mac could reach. The kinds of keys and sign-ins, .env files in your projects, each agent's tools and hooks, and settings that switch its permission questions off, each with a line on what to do about it. He goes by names, places and agent settings, and never opens a secret.
+- **Checkup**, in the gear menu: what an AI agent on this Mac could reach. The kinds of keys and sign-ins, .env files in your projects, each agent's tools and hooks, and settings that switch its permission questions off, each with a line on what to do about it. He searches Documents and Desktop only when you press the button for it. He goes by names, places and agent settings, and never opens a secret.
 - The timeline notes when an agent's program is pointed at an .env file. He tells you only when a program is about to send one out.
 - The gear menu says **Pay for Lurch, $19…**.
+- Fewer questions from macOS. Lurch never asks for your Downloads folder any more, and asks for Documents and Desktop only when you turn on **Undo What an Agent Did** or tell the Checkup to look there.
+- He notices a running Chrome download in any folder, not only in Downloads.
+- Undo no longer copies projects that are in Downloads.
+
+## 0.17.1
+
+- When Lurch restarts Chrome on his own and Chrome was in front, it comes back in front. Before, another app was left there.
 
 ## 0.17
 

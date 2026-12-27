@@ -2,6 +2,7 @@
 # Acts out an admin agent, an impostor and someone meddling with Lurch's files. Needs a signing identity.
 # Everything happens in a temporary folder, with a made-up agent. About half a minute.
 cd "$(dirname "$0")/.."
+. scripts/test-copy.sh
 T=$(mktemp -d); app="$PWD/dist/Lurch.app"; bin="$app/Contents/MacOS/Lurch"
 trap 'pkill -f "$bin.*$T"; pkill -f "$T/"; kill $(jobs -p) 2>/dev/null' EXIT
 mkdir -p "$T/startup" "$T/s" "$T/fake"

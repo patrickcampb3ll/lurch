@@ -1,5 +1,5 @@
+import AppKit
 import LurchCore
-import Foundation
 
 /// The everyday Chrome. Copies that tools start with their own data folder are left alone.
 struct Chrome {
@@ -53,31 +53,27 @@ struct Chrome {
         .init(openFor: main.id.startDate.map { Date().timeIntervalSince($0) } ?? 0,
               awayFor: System.secondsAway,
               busy: Self.isBusy,
-              downloading: Self.downloading, openProfiles: Self.openProfiles)
+              downloading: Self.isDownloading(main.id.pid), openProfiles: Self.openProfiles)
     }
 
     /// Playing, in a call, or otherwise keeping the Mac awake.
     static var isBusy: Bool { System.run("/usr/bin/pmset", ["-g", "assertions"]).contains("(Google Chrome") }
 
-    /// nil when macOS does not let us look.
-    static var downloading: Bool? {
-        guard let folder = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first,
-              let files = try? FileManager.default.contentsOfDirectory(
-                  at: folder, includingPropertiesForKeys: [.contentModificationDateKey]) else { return nil }
-        return files.contains {
-            guard $0.pathExtension == "crdownload",
-                  let d = try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
-            else { return false }
-            return Date().timeIntervalSince(d) < 600
-        }
+    /// Chrome keeps the file of a running download open. Asking which files are open needs no permission,
+    /// and works for any download folder. nil when it can't be told.
+    static func isDownloading(_ pid: Int32) -> Bool? {
+        System.openFiles(pid).map { RestartPolicy.isDownloading(openFiles: $0) }
     }
 
     /// Close Chrome and open it again with its tabs. Blocks for some seconds. On his own Lurch never
-    /// forces it: a stuck Chrome is left as it is.
+    /// forces it: a stuck Chrome is left as it is. Then nobody should notice either: Chrome comes back
+    /// in front only if it was there, and not over someone who has started on something else.
     func restart(onHisOwn: Bool, spareCopy: URL) -> String {
         let profile = Self.profileState["last_used"] as? String ?? "Default"
         let pid = main.id.pid
         guard System.process(pid)?.id == main.id else { return "Chrome had already closed." }
+        let wasInFront = NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
+        let asked = Date()
         kill(pid, SIGTERM)          // a normal quit. SIGKILL would lose the tabs.
         var forced = false
         let deadline = Date().addingTimeInterval(onHisOwn ? 60 : 20)
@@ -97,7 +93,9 @@ struct Chrome {
         try? fm.createDirectory(at: spareCopy.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? fm.copyItem(at: Self.dataFolder.appendingPathComponent("\(profile)/Sessions"), to: spareCopy)
         // Naming the profile skips Chrome's "who's using Chrome" screen.
-        var args = (onHisOwn ? ["-g"] : []) + (Self.testFolder == nil ? [] : ["-n"])
+        let toFront = !onHisOwn || RestartPolicy.comesBackInFront(
+            wasInFront: wasInFront, sinceTouch: System.secondsSinceTouch, sinceAsked: Date().timeIntervalSince(asked))
+        var args = (toFront ? [] : ["-g"]) + (Self.testFolder == nil ? [] : ["-n"])
         args += ["-a", appPath, "--args", "--profile-directory=\(profile)", "--restore-last-session"]
         if let t = Self.testFolder { args += ["--user-data-dir=\(t)", "--no-first-run", "--use-mock-keychain"] }
         System.run("/usr/bin/open", args)

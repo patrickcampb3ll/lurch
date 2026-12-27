@@ -1,5 +1,11 @@
 # Changes
 
+## Next
+
+- Fewer questions from macOS. Lurch never asks for your Downloads folder any more, and asks for Documents and Desktop only when you turn on **Undo What an Agent Did**, not later when an agent starts.
+- He notices a running Chrome download in any folder, not only in Downloads.
+- Undo no longer copies projects that are in Downloads.
+
 ## 0.17.1
 
 - When Lurch restarts Chrome on his own and Chrome was in front, it comes back in front. Before, another app was left there.

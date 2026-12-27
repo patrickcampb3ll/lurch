@@ -80,11 +80,11 @@ macOS notes that a file was read, but not by whom. Lurch gives a name when he sa
 
 ### Undo what an agent did
 
-Choose **Undo What an Agent Did** in the gear menu and turn it on. From then on Lurch copies a project when an agent starts working in it, and every four hours while it goes on. macOS may ask whether Lurch may open your Documents or Desktop folder.
+Choose **Undo What an Agent Did** in the gear menu and turn it on. From then on Lurch copies a project when an agent starts working in it, and every four hours while it goes on. When you turn it on, macOS asks whether Lurch may open your Documents and Desktop folders, because projects are often there.
 
 **Go Back** first says how much has changed since the copy. Then he freezes the agents, copies the project as it is now, and puts the old one back. That also undoes what you changed there yourself in the meantime. Files that weren't in the copy go to the Trash.
 
-- A project is a folder in your home folder with a Git project in it. Other folders aren't copied.
+- A project is a folder in your home folder with a Git project in it. Other folders aren't copied, nor is anything in Downloads.
 - The copy is made a moment after the agent starts, so something it changes in its first second may already be in it.
 - Only files come back. What an agent sent, published or changed in a database stays that way.
 - He keeps five copies of each project for a week, then moves them to the Trash. They share their space with the originals, so they take little room at first. Nothing is copied with less than 10 GB free, or from a project with more than 200,000 files.

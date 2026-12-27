@@ -138,6 +138,8 @@ final class CoreTests: XCTestCase {
         f = ok; f.busy = true; XCTAssertFalse(p.mayRestart(f))
         f = ok; f.downloading = true; XCTAssertFalse(p.mayRestart(f)); XCTAssertNil(p.obstacle(f))
         f = ok; f.downloading = nil; XCTAssertFalse(p.mayRestart(f)); XCTAssertNotNil(p.obstacle(f))   // unknown is not "no"
+        XCTAssertTrue(RestartPolicy.isDownloading(openFiles: ["/x/History", "/Volumes/Big/Unconfirmed 404714.crdownload"]))
+        XCTAssertFalse(RestartPolicy.isDownloading(openFiles: ["/x/History", "/x/crdownload/a.zip"]))
         f = ok; f.openProfiles = 2; XCTAssertFalse(p.mayRestart(f)); XCTAssertNotNil(p.obstacle(f))
     }
 

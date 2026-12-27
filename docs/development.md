@@ -16,6 +16,8 @@ Needs Xcode 15 or later. There are no other dependencies.
     scripts/release.sh          # signs, has Apple check it, and makes the disk image to share
     scripts/package.sh          # dist/Lurch-<version>.dmg for sharing
 
+`build-app.sh` makes a test copy called Lurch Test, with the id `app.lurch.mac.test`, so that it can't change the settings or permissions of an installed Lurch. `release.sh` and `package.sh` make the real one.
+
 Set `SIGN_ID` to one of your own signing identities (`security find-identity -v -p codesigning`) when building for yourself, or macOS may ask for permissions again after each build. **Never share that build:** the certificate has your email address in it. `package.sh` signs without an identity and stops if it finds one, or your user name, in the app.
 
 ## Layout

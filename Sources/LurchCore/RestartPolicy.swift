@@ -36,11 +36,13 @@ public struct RestartPolicy {
     public func obstacle(_ f: Facts) -> String? {
         if f.openProfiles > 1 { return "More than one Chrome profile is open, so I won't restart Chrome on my own." }
         if f.downloading == nil {
-            return "I can't check for downloads, so I won't restart Chrome on my own. Allow the Downloads folder in "
-                + "System Settings > Privacy & Security > Files and Folders."
+            return "I can't tell whether Chrome is downloading something, so I won't restart it on my own."
         }
         return nil
     }
+
+    /// Chrome's name for a download that isn't finished.
+    public static func isDownloading(openFiles: [String]) -> Bool { openFiles.contains { $0.lowercased().hasSuffix(".crdownload") } }
 
     public func mayRestart(_ f: Facts) -> Bool {
         isDue(openFor: f.openFor, tooBig: f.tooBig, bytes: f.bytes, settledBytes: f.settledBytes)

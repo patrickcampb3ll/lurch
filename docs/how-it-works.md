@@ -84,7 +84,7 @@ What he settles himself about programs and agents is in `Autonomy.swift`. The ru
 2. After 20 seconds without an answer it is forced, and may then ask to restore the tabs. On his own Lurch waits a minute and then gives up instead.
 3. It is opened with `--restore-last-session` and with the profile named, which skips the "Who's using Chrome?" screen.
 
-Copies of Chrome that other tools start with their own data folder are never touched. If the Downloads folder can't be read, he does not restart Chrome on his own: not knowing counts as "a download may be running".
+Copies of Chrome that other tools start with their own data folder are never touched. Chrome keeps the file of a running download open, so he asks macOS which files Chrome has open. That needs no permission and works for any download folder. If he can't tell, he does not restart Chrome on his own.
 
 ## Settings without a switch
 

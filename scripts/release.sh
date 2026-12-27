@@ -7,11 +7,12 @@ cd "$(dirname "$0")/.."
 work=$(mktemp -d); archive="$work/Lurch.xcarchive"; app="$archive/Products/Applications/Lurch.app"
 mkdir -p "$archive/Products/Applications"
 dev=$(security find-identity -v -p codesigning | awk 'NR==1{print $2}')
-SIGN_ID="$dev" UNIVERSAL=1 OUT="$app" scripts/build-app.sh
+REAL=1 SIGN_ID="$dev" UNIVERSAL=1 OUT="$app" scripts/build-app.sh
 if grep -rqaF -e "$HOME" -e "$(id -un)" "$app/Contents/Resources" "$app/Contents/Info.plist" || strings -a "$app/Contents/MacOS/Lurch" | grep -F "$HOME"; then
     echo "your user name is in the app: not for sharing"; exit 1
 fi
 version=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$app/Contents/Info.plist")
+[ "$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$app/Contents/Info.plist")" = app.lurch.mac ] || { echo "a test copy: not for sharing"; exit 1; }
 build=$(/usr/libexec/PlistBuddy -c "Print CFBundleVersion" "$app/Contents/Info.plist")
 /usr/bin/python3 - "$work" "$TEAM_ID" "$version" "$build" <<'P'
 import datetime, plistlib, sys

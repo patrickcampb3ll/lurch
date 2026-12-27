@@ -46,10 +46,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         if UserDefaults.standard.bool(forKey: "openAtLogin") {
             do { try SMAppService.mainApp.register() } catch { NSLog("open at login: \(error.localizedDescription)") }
         }
-        // Asks for the Downloads folder now, not while nobody is here to answer.
-        if UserDefaults.standard.bool(forKey: "onHisOwn") {
-            DispatchQueue.global().async { NSLog("downloads folder readable: \(Chrome.downloading != nil)") }
-        }
         NSApp.mainMenu = Self.menu
         engine.start()
         TestHooks.start(engine)

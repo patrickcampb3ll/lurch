@@ -33,6 +33,12 @@ final class Keeper: ObservableObject {
         }
     }
 
+    /// macOS asks about these folders the first time they are looked in: now, while someone is here to answer,
+    /// and not when an agent happens to start.
+    func askForFolders() {
+        queue.async { [self] in for f in Copies.guarded { _ = try? FileManager.default.contentsOfDirectory(atPath: home + "/" + f) } }
+    }
+
     /// An agent, or something it started, is at work in a folder.
     func isAtWork(_ agent: String, in cwd: String, session: String) {
         guard Self.isOn else { return }

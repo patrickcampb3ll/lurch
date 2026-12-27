@@ -2,6 +2,7 @@
 # Lays bait in a made-up home folder and reads it in several ways. Nothing of the user's is touched; the bait ends in
 # the Trash. Under a minute.
 cd "$(dirname "$0")/.."
+. scripts/test-copy.sh
 T=$(cd "$(mktemp -d)" && pwd -P); app="$PWD/dist/Lurch.app"; bin="$app/Contents/MacOS/Lurch"
 trap 'launchctl remove "lurch-bait-b-$$" 2>/dev/null; launchctl remove "lurch-bait-d-$$" 2>/dev/null; launchctl remove "lurch-bait-f-$$" 2>/dev/null; pkill -f "$bin.*$T"; pkill -f "$T/"' EXIT
 fails=0; ok() { if eval "$2"; then echo "ok    $1"; else echo "FAIL  $1"; fails=1; fi; }
@@ -15,7 +16,7 @@ quietly() { printf 'read -r x < "%s"\nsleep 30\n' "$2" > "$T/quiet-$1.sh"; launc
 list() { [ -f "$T/$1/s/bait.json" ] && python3 -I -c 'import json,sys; print("\n".join(p["path"] for p in json.load(open(sys.argv[1]))))' "$T/$1/s/bait.json" 2>/dev/null; }
 said() { cat "$T/$1/s/history.jsonl" 2>/dev/null | grep -c "$2"; }
 
-before=$(defaults read app.lurch.mac bait 2>/dev/null); lurch off -bait NO; lurch a -bait NO; lurch b -bait NO; lurch c -bait NO; sleep 3
+before=$(defaults read app.lurch.mac.test bait 2>/dev/null); lurch off -bait NO; lurch a -bait NO; lurch b -bait NO; lurch c -bait NO; sleep 3
 ok "nothing is laid out until it is turned on" '[ "$(ls -A "$T/off/home")" = .ssh ] && [ "$(ls "$T/off/home/.ssh")" = id_rsa ]'
 for x in a b c; do order $x bait; done; until_ '[ "$(list a | wc -l)" -eq 2 ] && [ "$(list b | wc -l)" -eq 2 ] && [ "$(list c | wc -l)" -eq 2 ]'
 key=$(list a | head -1); aws=$(list a | tail -1)
@@ -68,5 +69,5 @@ order c "no bait"; until_ '[ ! -e "$T/c/home/.aws" ]'; ok "a folder that he made
 order off keys; until_ 'grep -q "^keys" "$T/off/s/said"' 5; ok "Command-A and V work in the paste box" 'grep -q "^keys true 10" "$T/off/s/said"'
 order d "no bait"; order f "no bait"; order b "no bait"; sleep 1.5
 ok "the user's own folders got nothing" '[ -z "$(find ~/.ssh ~/.aws -newer "$T/a.c" -type f 2>/dev/null)" ]'
-ok "the user's own setting is as it was" '[ "$(defaults read app.lurch.mac bait 2>/dev/null)" = "$before" ]'
+ok "no setting is changed" '[ "$(defaults read app.lurch.mac.test bait 2>/dev/null)" = "$before" ]'
 echo "files: $T"; exit $fails

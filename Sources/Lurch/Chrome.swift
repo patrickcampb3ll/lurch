@@ -53,23 +53,16 @@ struct Chrome {
         .init(openFor: main.id.startDate.map { Date().timeIntervalSince($0) } ?? 0,
               awayFor: System.secondsAway,
               busy: Self.isBusy,
-              downloading: Self.downloading, openProfiles: Self.openProfiles)
+              downloading: Self.isDownloading(main.id.pid), openProfiles: Self.openProfiles)
     }
 
     /// Playing, in a call, or otherwise keeping the Mac awake.
     static var isBusy: Bool { System.run("/usr/bin/pmset", ["-g", "assertions"]).contains("(Google Chrome") }
 
-    /// nil when macOS does not let us look.
-    static var downloading: Bool? {
-        guard let folder = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first,
-              let files = try? FileManager.default.contentsOfDirectory(
-                  at: folder, includingPropertiesForKeys: [.contentModificationDateKey]) else { return nil }
-        return files.contains {
-            guard $0.pathExtension == "crdownload",
-                  let d = try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
-            else { return false }
-            return Date().timeIntervalSince(d) < 600
-        }
+    /// Chrome keeps the file of a running download open. Asking which files are open needs no permission,
+    /// and works for any download folder. nil when it can't be told.
+    static func isDownloading(_ pid: Int32) -> Bool? {
+        System.openFiles(pid).map { RestartPolicy.isDownloading(openFiles: $0) }
     }
 
     /// Close Chrome and open it again with its tabs. Blocks for some seconds. On his own Lurch never

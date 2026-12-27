@@ -1,11 +1,15 @@
 #!/bin/bash
 # Builds dist/Lurch.app, or OUT if set; UNIVERSAL=1 adds Intel Macs. Set SIGN_ID to a signing identity to keep the permissions
 # you grant across rebuilds; without it the app is signed for this Mac only.
+# It is a test copy, "Lurch Test", with an id of its own: with the real one it would share the settings of an installed Lurch and
+# spoil the permissions macOS keeps for it. Only release.sh and package.sh set REAL=1.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 flags=(-c release -Xswiftc -file-prefix-map -Xswiftc "$PWD=.")
 [ -n "${UNIVERSAL:-}" ] && flags+=(--arch arm64 --arch x86_64)
 swift build "${flags[@]}"
+id=app.lurch.mac.test; name="Lurch Test"
+[ -n "${REAL:-}" ] && { id=app.lurch.mac; name=Lurch; }
 app="${OUT:-dist/Lurch.app}"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$(swift build "${flags[@]}" --show-bin-path)/Lurch" "$app/Contents/MacOS/"
@@ -14,8 +18,8 @@ cat > "$app/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleIdentifier</key><string>app.lurch.mac</string>
-<key>CFBundleName</key><string>Lurch</string>
+<key>CFBundleIdentifier</key><string>$id</string>
+<key>CFBundleName</key><string>$name</string>
 <key>CFBundleExecutable</key><string>Lurch</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>0.17.1</string>
@@ -25,7 +29,6 @@ cat > "$app/Contents/Info.plist" <<P
 <key>LSUIElement</key><true/>
 <key>NSDocumentsFolderUsageDescription</key><string>Lurch copies the projects your agents work in, so you can undo what they did.</string>
 <key>NSDesktopFolderUsageDescription</key><string>Lurch copies the projects your agents work in, so you can undo what they did.</string>
-<key>NSDownloadsFolderUsageDescription</key><string>Lurch looks for unfinished downloads before it restarts Chrome.</string>
 </dict></plist>
 P
 icons=dist/AppIcon.iconset

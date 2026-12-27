@@ -2,6 +2,7 @@
 # Checks the network, extension and update alerts with made-up facts, then reads the real ones once.
 # Changes nothing on this Mac: no certificate, network or Chrome setting is touched. Under a minute.
 cd "$(dirname "$0")/.."
+. scripts/test-copy.sh
 T=$(mktemp -d); app="$PWD/dist/Lurch.app"; bin="$app/Contents/MacOS/Lurch"
 trap 'pkill -f "$bin.*$T"; kill $(jobs -p) 2>/dev/null' EXIT
 mkdir -p "$T/chrome/Default"

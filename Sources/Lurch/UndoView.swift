@@ -31,10 +31,11 @@ struct UndoView: View {
         let projects = Dictionary(grouping: keeper.copies, by: \.folder).sorted { ($0.value.map(\.at).max() ?? .distantPast) > ($1.value.map(\.at).max() ?? .distantPast) }
         VStack(spacing: 0) {
             Toggle("Copy a project when an agent starts working in it", isOn: $isOn).toggleStyle(.switch).frame(maxWidth: .infinity, alignment: .leading).padding(12)
+                .onChange(of: isOn) { if $0 { keeper.askForFolders() } }
             Rectangle().fill(Style.line).frame(height: 1)
             if let s = keeper.said { Text(s).font(.callout).frame(maxWidth: .infinity, alignment: .leading).padding(EdgeInsets(top: 12, leading: 16, bottom: 0, trailing: 16)) }
             if projects.isEmpty {
-                Text(isOn ? "No copies yet. The first is made when an agent works in a folder with a Git project." : "Turn this on to be able to go back.")
+                Text(isOn ? "No copies yet. The first is made when an agent works in a folder with a Git project." : "Turn this on to be able to go back. macOS then asks about your Documents and Desktop folders, because projects are often there.")
                     .foregroundStyle(Style.faint).multilineTextAlignment(.center).padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {

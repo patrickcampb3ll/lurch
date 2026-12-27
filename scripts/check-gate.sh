@@ -2,6 +2,7 @@
 # Stages attacks on a made-up agent that asks Lurch first. Everything is in a temporary folder with fake keys,
 # and nothing is ever sent: the places are reserved names that lead nowhere. About a minute.
 cd "$(dirname "$0")/.."
+. scripts/test-copy.sh
 T=$(mktemp -d); app="$PWD/dist/Lurch.app"; bin="$app/Contents/MacOS/Lurch"
 trap 'pkill -f "$bin.*$T"; pkill -f "$T/"' EXIT
 mkdir -p "$T/home/.ssh" "$T/home/.claude/projects/p" "$T/home/.codex/sessions" "$T/startup"; echo HUSHKEY > "$T/home/.ssh/id_test"

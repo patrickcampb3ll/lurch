@@ -3,6 +3,7 @@
 # Uses made-up agents and a folder of its own. Half a minute for each part; "agents" or "update" does one.
 # Needs dist/Lurch.app, and dist/Lurch-0.12.dmg as published.
 cd "$(dirname "$0")/.."
+. scripts/test-copy.sh
 repo=$PWD; T=$(cd "$(mktemp -d)" && pwd -P); fails=0
 trap 'pkill -CONT -f "$T/"; pkill -f "$T/"; echo "files: $T"' EXIT
 ok() { if eval "$2"; then echo "ok    $1"; else echo "FAIL  $1"; fails=1; fi; }

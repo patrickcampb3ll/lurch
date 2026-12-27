@@ -1,6 +1,7 @@
 #!/bin/bash
 # How many very short programs started by an agent does Lurch see? Runs 200 of them. About 20 seconds.
 cd "$(dirname "$0")/.."
+. scripts/test-copy.sh
 T=$(mktemp -d); app="$PWD/dist/Lurch.app"; bin="$app/Contents/MacOS/Lurch"
 trap 'pkill -f "$bin.*$T"; pkill -f "$T/"' EXIT
 mkdir -p "$T/home/.ssh" "$T/startup"; echo fake > "$T/home/.ssh/id_test"

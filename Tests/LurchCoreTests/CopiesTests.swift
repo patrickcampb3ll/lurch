@@ -8,10 +8,11 @@ final class CopiesTests: XCTestCase {
     private func read(_ p: String) -> String? { try? String(contentsOfFile: T + "/" + p, encoding: .utf8) }
 
     func testWhichFoldersAreProjects() {
-        let git: Set<String> = ["/U/me/Documents/shop", "/U/me/Documents/shop/vendor/x", "/U/me/code/app", "/U/me", "/U/me/Documents"]
+        let git: Set<String> = ["/U/me/Documents/shop", "/U/me/Documents/shop/vendor/x", "/U/me/code/app", "/U/me/Downloads/shop", "/U/me", "/U/me/Documents"]
         func p(_ s: String) -> String? { Copies.project(of: s, home: "/U/me", isProject: git.contains) }
         XCTAssertEqual(p("/U/me/Documents/shop/src"), "/U/me/Documents/shop")
         XCTAssertEqual(p("/U/me/Documents/shop/vendor/x"), "/U/me/Documents/shop")
+        XCTAssertNil(p("/U/me/Downloads/shop/src"))
         XCTAssertEqual(p("/U/me/code/app"), "/U/me/code/app")
         for no in ["/U/me", "/U/me/", "/U/me/Documents", "/U/me/Desktop/x", "/U/me/.ssh", "/U/me/Library/x", "/U/men/a", "/", "/tmp/x", "/U/me/code/../../other"] { XCTAssertNil(p(no), no) }
     }

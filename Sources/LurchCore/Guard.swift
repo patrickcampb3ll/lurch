@@ -10,6 +10,26 @@ public enum Maker: String, Codable, Equatable {
     case unknown        // could not be checked, for example because it has ended
 
     public var isKnown: Bool { self == .apple || self == .appStore || self == .developer }
+
+    /// From what the kernel noted when the program started: its flags, and the kind of signature (cs_blobs.h).
+    public init(flags: UInt32, category: UInt32) {
+        guard flags & 0x2000_0001 == 0x2000_0001 else { self = .unverified; return }      // signed, and still valid
+        switch category {
+        case 1: self = .apple
+        case 2, 4: self = .appStore             // TestFlight, App Store
+        case 3, 5, 6: self = .developer         // development, enterprise, Developer ID
+        default: self = .unverified             // signed on this Mac, or by nobody
+        }
+    }
+}
+
+/// Folders where opening any file, even a program's own, makes macOS ask the user.
+public enum Guarded {
+    static let folders = ["Desktop", "Documents", "Downloads", "Library/CloudStorage", "Library/Containers", "Library/Group Containers", "Library/Mobile Documents"]
+    public static func has(_ path: String, home: String) -> Bool {
+        let path = path.lowercased(), home = home.lowercased()       // as the disk sees it
+        return path.hasPrefix("/volumes/") || folders.contains { path.hasPrefix(home + "/" + $0.lowercased() + "/") }
+    }
 }
 
 /// One running program as the guard sees it.

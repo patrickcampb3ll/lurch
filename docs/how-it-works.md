@@ -14,6 +14,8 @@ The rules are in `Guard.swift`, each with a test. They only judge behaviour; the
 
 Blocking programs before they run needs Apple's Endpoint Security permission, which Lurch does not have.
 
+Who signed a program is read from its file, except in folders that macOS asks about (`Guarded` in `Guard.swift`). There he takes what the kernel noted when the program started (`System.signature`), because opening the file would make macOS ask the user. For a startup item there, or a program that was over at once, the maker stays unknown.
+
 ## AI agents
 
 `Agents.swift` knows agents by their path or command name. `Sentry.swift` follows each new program up through its parents to the agent that started it, and remembers that, because the parents may end first. Only a program's separate arguments are checked for secret places. A shell's arguments are whole scripts, so they are skipped and the programs the shell starts are checked instead. Programs that need keys to work, such as `ssh`, are left alone.

@@ -29,6 +29,17 @@ enum System {
 
     static func arguments(_ pid: Int32) -> String { run("/bin/ps", ["-ww", "-o", "args=", "-p", "\(pid)"]) }
 
+    private static let csops = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "csops")
+        .map { unsafeBitCast($0, to: (@convention(c) (Int32, UInt32, UnsafeMutableRawPointer?, Int) -> Int32).self) }
+
+    /// Who signed a running program, as the kernel knows it. Its file isn't touched. nil when it has ended.
+    static func signature(_ pid: Int32) -> (Maker, String?)? {
+        var flags: UInt32 = 0, category: UInt32 = 0, team = [UInt8](repeating: 0, count: 128)
+        guard let csops, csops(pid, 0, &flags, 4) == 0, csops(pid, 17, &category, 4) == 0 else { return nil }
+        let hasTeam = csops(pid, 14, &team, team.count) == 0        // eight bytes come before the name
+        return (Maker(flags: flags, category: category), hasTeam ? String(decoding: team.dropFirst(8).prefix { $0 != 0 }, as: UTF8.self) : nil)
+    }
+
     /// The paths of the files a program has open. The files themselves aren't touched. nil when macOS doesn't say.
     static func openFiles(_ pid: Int32) -> [String]? {
         let one = MemoryLayout<proc_fdinfo>.stride, size = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, nil, 0)

@@ -8,6 +8,7 @@
 - A call or video in another Chrome, such as one that a tool started, no longer keeps him from looking after yours.
 - Undo no longer copies projects that are in Downloads.
 - **Show Me** on alerts about Chrome's settings shows what to do. The steps stay on the screen above Chrome, with the address of the right page to copy, and Chrome opens in the profile it is about. Before, the steps vanished when Chrome came forward.
+- The gear menu says **Pay for Lurch, $19…**.
 
 ## 0.17.1
 

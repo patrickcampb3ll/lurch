@@ -97,14 +97,7 @@ struct CheckupView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 12) {
-                Text("What an AI agent on this Mac could reach").font(.headline)
-                Spacer()
-                if inspector.isLooking { ProgressView().controlSize(.small) }
-                Button("Look Again") { inspector.look() }.disabled(inspector.isLooking)
-                Button("Copy Summary") { copy() }.disabled(!Checkup.canCopy(inspector.report, isLooking: inspector.isLooking)).help("Counts only, without any names")
-            }
-            .padding(12)
+            bar
             Rectangle().fill(Style.line).frame(height: 1)
             if let r = inspector.report {
                 if scrolls { ScrollView { found(r) }.frame(maxHeight: .infinity) } else { found(r) }
@@ -120,6 +113,28 @@ struct CheckupView: View {
         .environment(\.colorScheme, .dark)
     }
 
+    /// Always in sight. In two rows, since they don't fit in one.
+    var bar: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 12) {
+                Text("What an AI agent on this Mac could reach").font(.headline)
+                Spacer(minLength: 0)
+                if inspector.isLooking { ProgressView().controlSize(.small) }
+            }
+            .frame(height: 18)      // the same with and without the spinner
+            HStack(spacing: 8) {
+                Button("Look Again") { inspector.look() }.disabled(inspector.isLooking)
+                Button("Copy Summary") { copy() }.disabled(!Checkup.canCopy(inspector.report, isLooking: inspector.isLooking)).help("Counts only, without any names")
+                Spacer(minLength: 0)
+                if let left = inspector.report?.leftOut, !left.isEmpty {
+                    Button("Also Look in \(left.joined(separator: " and "))") { inspector.look(alsoGuarded: true) }.disabled(inspector.isLooking).help("macOS asks you first")
+                }
+            }
+            .controlSize(.small)
+        }
+        .padding(12)
+    }
+
     private func found(_ r: Checkup.Report) -> some View {
         VStack(alignment: .leading, spacing: 20) {
             part("Secrets within reach", "key", r.secrets, r.noSecrets, r.searched)
@@ -129,10 +144,6 @@ struct CheckupView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Not looked at").font(.headline)
                     ForEach(r.gaps, id: \.self) { Text($0).font(.callout).foregroundStyle(Style.faint) }
-                    if !r.leftOut.isEmpty {
-                        Button("Also Look in \(r.leftOut.joined(separator: " and "))") { inspector.look(alsoGuarded: true) }
-                            .controlSize(.small).disabled(inspector.isLooking).help("macOS asks you first")
-                    }
                 }
             }
         }

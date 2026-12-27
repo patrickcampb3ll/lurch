@@ -57,6 +57,23 @@ final class ScamTests: XCTestCase {
         n = good; n.forced = true; n.isUnguarded = true; XCTAssertEqual(titles(n, nil).count, 2)
     }
 
+    func testShowMeLeadsToTheRightPage() {
+        var good = Scams.ChromeFacts()
+        good.search = "google.com"
+        let names = [Scams.mark("spam.example"): "spam.example"]
+        func found(_ change: (inout Scams.ChromeFacts) -> Void) -> (Finding, Scams.ChromeFacts) { var n = good; change(&n); return (Scams.chrome(n, known: good, names: names)[0], n) }
+        for (page, site, (f, now)) in [("search", "junk.example", found { $0.search = "junk.example" }), ("onStartup", "portal.example", found { $0.start = ["portal.example"] }),
+                                       ("content/notifications", "spam.example", found { $0.notifiers = [Scams.mark("spam.example")] }), ("security", nil as String?, found { $0.isUnguarded = true })] {
+            let g = Scams.guide(f, profile: "Work")
+            XCTAssertEqual(g.address, "chrome://settings/" + page)
+            XCTAssertTrue(g.steps[0].contains("“Work”")); XCTAssertFalse(Scams.guide(f).steps[0].contains("profile"))
+            if let site { XCTAssertTrue(g.steps.contains { $0.contains(site) }, page) }
+            XCTAssertTrue(Scams.isAbout(f, now), page); XCTAssertFalse(Scams.isAbout(f, good), page)      // the other profile
+        }
+        let f = found { $0.forced = true }.0
+        XCTAssertNil(Scams.guide(f).address); XCTAssertNil(Scams.guide(f).way); XCTAssertFalse(Scams.guide(f).steps.isEmpty)
+    }
+
     func testSearchBarsAreTold() {
         var e = ExtensionFacts(id: "a", name: "Quick Search", fromStore: true, readsEverything: false, powers: [])
         let old = e

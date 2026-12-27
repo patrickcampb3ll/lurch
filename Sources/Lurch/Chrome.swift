@@ -49,6 +49,23 @@ struct Chrome {
 
     static var openProfiles: Int { max(1, (profileState["last_active_profiles"] as? [String])?.count ?? 1) }
 
+    static func profileName(_ folder: String) -> String? {
+        ((profileState["info_cache"] as? [String: Any])?[folder] as? [String: Any])?["name"] as? String
+    }
+
+    /// Brings Chrome forward, in this profile, with a new tab. Chrome shows an empty one instead of its own settings
+    /// when another app asks for them (tried with 159), so what was open stays as it is.
+    static func open(_ address: String, profile: String?) {
+        let running = Self.running(System.processes())
+        guard let app = running?.appPath ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.google.Chrome")?.path else { return }
+        var args = ["-n", "-a", app, "--args"]
+        if let profile { args.append("--profile-directory=\(profile)") }
+        if let t = testFolder { args += ["--user-data-dir=\(t)", "--no-first-run", "--use-mock-keychain"] }
+        System.run("/usr/bin/open", args + [address])
+        guard let pid = running?.main.id.pid else { return }
+        DispatchQueue.main.async { _ = NSRunningApplication(processIdentifier: pid)?.activate(options: []) }
+    }
+
     var facts: RestartPolicy.Facts {
         .init(openFor: main.id.startDate.map { Date().timeIntervalSince($0) } ?? 0,
               awayFor: System.secondsAway,

@@ -205,7 +205,7 @@ public enum Scams {
         return all
     }
 
-    /// What Show Me tells: Chrome doesn't let other apps open its settings, so the last steps are the user's.
+    /// What Show Me tells: Chrome doesn't always let other apps open its settings, so the address is there to paste.
     public struct Guide: Equatable {
         public let title: String
         public let steps: [String]
@@ -217,7 +217,7 @@ public enum Scams {
     public static func guide(_ f: Finding, profile: String? = nil) -> Guide {
         let site = f.site ?? "the site"
         func inChrome(_ page: String, _ steps: String...) -> Guide {
-            let paste = "Copy the address below, paste it into Chrome's address bar\(profile.map { " in the profile “\($0)”" } ?? "") and press Return."
+            let paste = "If the page isn't open yet, copy the address below, paste it into Chrome's address bar\(profile.map { " in the profile “\($0)”" } ?? "") and press Return."
             return Guide(title: f.title, steps: [paste] + steps, address: "chrome://settings/" + page, way: f.help)
         }
         switch f.key.split(separator: "|").dropFirst().first {

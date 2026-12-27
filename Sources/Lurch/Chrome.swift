@@ -53,8 +53,8 @@ struct Chrome {
         ((profileState["info_cache"] as? [String: Any])?[folder] as? [String: Any])?["name"] as? String
     }
 
-    /// Brings Chrome forward, in this profile, with a new tab. Chrome shows an empty one instead of its own settings
-    /// when another app asks for them (tried with 159), so what was open stays as it is.
+    /// Brings Chrome forward, in this profile, with a new tab. Tried with 159: when the profile was already open,
+    /// Chrome showed an empty tab instead of its settings; when it wasn't, the settings opened.
     static func open(_ address: String, profile: String?) {
         let running = Self.running(System.processes())
         guard let app = running?.appPath ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.google.Chrome")?.path else { return }

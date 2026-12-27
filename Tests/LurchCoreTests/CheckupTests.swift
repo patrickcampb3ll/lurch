@@ -78,6 +78,20 @@ final class CheckupTests: XCTestCase {
         XCTAssertTrue(t.summary.contains("couldn't be looked at"))
     }
 
+    func testAnOldSummaryIsNotCopiedWhileHeLooksAgain() {
+        let r = look(full)
+        XCTAssertTrue(Checkup.canCopy(r, isLooking: false))
+        XCTAssertFalse(Checkup.canCopy(r, isLooking: true))
+        XCTAssertFalse(Checkup.canCopy(nil, isLooking: false))
+    }
+
+    func testTheSummaryChangesOnceToldToLookEverywhere() {
+        let f = full.merging(["Documents/d/.git/HEAD": "", "Documents/d/.env": "K", "Desktop/e/.git/HEAD": "", "Desktop/e/.env": "K", "Downloads/g/.git/HEAD": "", "Downloads/g/.env": "K"]) { a, _ in a }
+        let before = Checkup.look(home: home, eyes: disk(f).eyes).summary, after = Checkup.look(home: home, eyes: disk(f).eyes, alsoGuarded: true).summary
+        XCTAssertTrue(before.contains("2 .env files in 1 project") && before.contains("I haven't searched"))
+        XCTAssertTrue(after.contains("4 .env files in 3 projects") && !after.contains("I haven't searched"), after)
+    }
+
     func testNothingFound() {
         let r = look(["readme": ""])
         XCTAssertTrue(r.secrets.isEmpty && r.tools.isEmpty && r.questions.isEmpty && r.gaps.isEmpty)

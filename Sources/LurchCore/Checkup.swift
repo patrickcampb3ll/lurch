@@ -56,6 +56,9 @@ public enum Checkup {
         }
     }
 
+    /// While he looks again, the window still shows what he found before: that would be copied as if it were new.
+    public static func canCopy(_ r: Report?, isLooking: Bool) -> Bool { r != nil && !isLooking }
+
     static func count(_ n: Int, _ one: String, _ many: String? = nil) -> String { "\(n) \(n == 1 ? one : many ?? one + "s")" }
 
     /// `alsoGuarded`: Documents and Desktop too. macOS asks about those, so only when the user says so.

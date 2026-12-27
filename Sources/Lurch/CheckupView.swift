@@ -102,7 +102,7 @@ struct CheckupView: View {
                 Spacer()
                 if inspector.isLooking { ProgressView().controlSize(.small) }
                 Button("Look Again") { inspector.look() }.disabled(inspector.isLooking)
-                Button("Copy Summary") { copy() }.disabled(inspector.report == nil).help("Counts only, without any names")
+                Button("Copy Summary") { copy() }.disabled(!Checkup.canCopy(inspector.report, isLooking: inspector.isLooking)).help("Counts only, without any names")
             }
             .padding(12)
             Rectangle().fill(Style.line).frame(height: 1)
@@ -165,7 +165,7 @@ struct CheckupView: View {
     }
 
     private func copy() {
-        guard let s = inspector.report?.summary else { return }
+        guard Checkup.canCopy(inspector.report, isLooking: inspector.isLooking), let s = inspector.report?.summary else { return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(s, forType: .string)
     }

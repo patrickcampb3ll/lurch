@@ -167,12 +167,12 @@ final class Scout {
         save()
     }
 
-    static func facts() -> (Scams.ChromeFacts, [String: String])? {
+    static func facts(_ folders: [URL] = profiles()) -> (Scams.ChromeFacts, [String: String])? {
         var f = Scams.ChromeFacts(), names: [String: String] = [:], start: Set<String> = [], notifiers: Set<String> = []
         func host(_ s: Any?) -> String? { (s as? String).flatMap { URLComponents(string: $0.replacingOccurrences(of: "{", with: "").replacingOccurrences(of: "}", with: ""))?.host ?? ($0.contains("{google:baseURL}") ? "google.com" : nil) } }
         func read(_ u: URL) -> [String: Any]? { (try? Data(contentsOf: u)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } }
         var isThere = false
-        for p in profiles() {
+        for p in folders {
             guard let a = read(p.appendingPathComponent("Preferences")) else { continue }
             isThere = true
             let b = read(p.appendingPathComponent("Secure Preferences")) ?? [:]
@@ -208,13 +208,16 @@ final class Scout {
     /// Opens a company's page for getting an account back.
     static func open(_ page: String) { if let u = URL(string: page) { NSWorkspace.shared.open(u) } }
 
-    /// Chrome doesn't let other apps open its settings, so he brings Chrome forward and says the way.
-    static func lead(_ way: String) -> String {
-        if way.isEmpty {
-            if let u = URL(string: "x-apple.systempreferences:com.apple.preferences.configurationprofiles") { NSWorkspace.shared.open(u) }
-            return "Remove what you don't know there."
+    /// Opens Chrome in the profile it is about, and says what to do there. The way is shown in a window of its own:
+    /// the panel closes as soon as Chrome comes forward, and isn't open at all when the answer was given on a notification.
+    static func lead(_ f: Finding, in window: GuideWindow) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let all = profiles().map(\.lastPathComponent)
+            let folder = all.first { p in facts([Chrome.dataFolder.appendingPathComponent(p)]).map { Scams.isAbout(f, $0.0) } ?? false }
+            let guide = Scams.guide(f, profile: all.count > 1 ? folder.flatMap(Chrome.profileName) : nil)
+            DispatchQueue.main.async { window.show(guide, for: f.key) }
+            if let a = guide.address { Chrome.open(a, profile: folder) }
+            else if let u = URL(string: "x-apple.systempreferences:com.apple.preferences.configurationprofiles") { NSWorkspace.shared.open(u) }
         }
-        NSWorkspace.shared.runningApplications.first { $0.bundleIdentifier == "com.google.Chrome" }?.activate(options: [])
-        return "In Chrome: \(way)."
     }
 }

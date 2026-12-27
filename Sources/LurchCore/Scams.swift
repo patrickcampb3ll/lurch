@@ -181,27 +181,60 @@ public enum Scams {
     /// `names`: the sites behind the marks, for showing only.
     public static func chrome(_ now: ChromeFacts, known: ChromeFacts?, names: [String: String]) -> [Finding] {
         var all: [Finding] = []
-        func add(_ way: String, _ title: String, _ body: String, _ advice: String, _ line: String, _ detail: String) {
+        func add(_ way: String, _ title: String, _ body: String, _ advice: String, _ line: String, _ detail: String, site: String? = nil) {
             var f = Finding(kind: .takeover, program: "Google Chrome", title: title, body: body, advice: advice, key: "takeover|" + detail)
             f.line = line
             f.help = way
+            f.site = site
             all.append(f)
         }
         if let s = now.search, known.map({ $0.search != nil && $0.search != s }) == true || !isKnownEngine(s) {
-            add("Settings > Search engine", "Chrome searches somewhere else", "Your searches now go to \(s).", "Free downloads and extensions often do this. Choose Show Me, pick the search engine you want, and remove extensions you don't know.", "To \(s). Fine if you chose it.", "search|" + mark(s))
+            add("Settings > Search engine", "Chrome searches somewhere else", "Your searches now go to \(s).", "Free downloads and extensions often do this. Choose Show Me, pick the search engine you want, and remove extensions you don't know.", "To \(s). Fine if you chose it.", "search|" + mark(s), site: s)
         }
         if let known {
             let new = now.start.filter { !known.start.contains($0) }
-            if let s = new.first { add("Settings > On startup", "Chrome opens with another page", "It now starts with \(s).", "If you didn't choose that, choose Show Me and take it out.", "\(s). Fine if you chose it.", "start|" + mark(new.joined(separator: " "))) }
+            if let s = new.first { add("Settings > On startup", "Chrome opens with another page", "It now starts with \(s).", "If you didn't choose that, choose Show Me and take it out.", "\(s). Fine if you chose it.", "start|" + mark(new.joined(separator: " ")), site: s) }
             for m in now.notifiers where !known.notifiers.contains(m) {
                 let site = names[m] ?? "A site"
                 if brands.contains(where: { isHome(site, $0.homes) }) { continue }
-                add("Settings > Privacy and security > Site settings > Notifications", "A site may now send you messages", "\(site) may show notifications, even while its page is closed.", "Fake virus warnings often come this way. If you clicked Allow by accident, choose Show Me and block it.", "\(site). Fake warnings often come this way.", "notify|" + m)
+                add("Settings > Privacy and security > Site settings > Notifications", "A site may now send you messages", "\(site) may show notifications, even while its page is closed.", "Fake virus warnings often come this way. If you clicked Allow by accident, choose Show Me and block it.", "\(site). Fake warnings often come this way.", "notify|" + m, site: names[m])
             }
         }
         if now.forced { add("", "Something else controls Chrome", "A setting on this Mac forces a search engine, page or extension on Chrome.", "Work computers have this. At home it is usually adware: look in System Settings > General > Device Management and remove what you don't know.", "Normal at work, a bad sign at home.", "forced") }
         if now.isUnguarded { add("Settings > Privacy and security > Security", "Chrome's own warnings are off", "Safe Browsing, which warns about dangerous sites, is switched off.", "Choose Show Me and turn on Standard or Enhanced protection.", "Turn Safe Browsing back on.", "unguarded") }
         return all
+    }
+
+    /// What Show Me tells: Chrome doesn't always let other apps open its settings, so the address is there to paste.
+    public struct Guide: Equatable {
+        public let title: String
+        public let steps: [String]
+        public var address: String?     // of the page in Chrome
+        public var way: String?         // the same page through the menus
+    }
+
+    /// `profile`: its name, when Chrome has more than one.
+    public static func guide(_ f: Finding, profile: String? = nil) -> Guide {
+        let site = f.site ?? "the site"
+        func inChrome(_ page: String, _ steps: String...) -> Guide {
+            let paste = "If the page isn't open yet, copy the address below, paste it into Chrome's address bar\(profile.map { " in the profile “\($0)”" } ?? "") and press Return."
+            return Guide(title: f.title, steps: [paste] + steps, address: "chrome://settings/" + page, way: f.help)
+        }
+        switch f.key.split(separator: "|").dropFirst().first {
+        case "search": return inChrome("search", "Next to \(site), click Change and pick the search engine you want.")
+        case "start": return inChrome("onStartup", "Take out \(site), or choose “Open the new tab page”.", "Not there? Then it is the home page: Settings > Appearance > Show home button.")
+        case "notify": return inChrome("content/notifications", "Find \(site) among the sites that may send notifications.", "Click the three dots next to it, then Block.")
+        case "unguarded": return inChrome("security", "Choose Standard or Enhanced protection.")
+        default: return Guide(title: f.title, steps: ["System Settings is open at Device Management.", "Remove what you don't know there. On a work computer, ask first."])
+        }
+    }
+
+    /// Whether these settings are the ones a finding is about. Asked of one profile at a time.
+    public static func isAbout(_ f: Finding, _ now: ChromeFacts) -> Bool {
+        if f.key == "takeover|unguarded" { return now.isUnguarded }
+        guard let s = f.site else { return false }
+        return now.search == s && f.key.hasPrefix("takeover|search|") || now.start.contains(s) && f.key.hasPrefix("takeover|start|")
+            || now.notifiers.contains(mark(s)) && f.key.hasPrefix("takeover|notify|")
     }
 
     // MARK: Remote control

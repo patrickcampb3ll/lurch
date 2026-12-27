@@ -45,6 +45,7 @@ final class Engine: ObservableObject {
     let keeper: Keeper
     let baiter: Baiter
     let inspector: Inspector
+    let guide = GuideWindow()
     private let updater: Updater
     private let scout: Scout
     var onWish: ((String, String, Issue) -> Void)?
@@ -438,6 +439,7 @@ final class Engine: ObservableObject {
         DispatchQueue.main.async {
             self.issues.removeAll { $0.id == id }
             self.office.over(id)
+            self.guide.close(for: id)
             self.onOver?(id)
         }
     }
@@ -509,7 +511,7 @@ final class Engine: ObservableObject {
             guard let a = issue.finding?.agent else { return }
             finish(issue, action, gate.set(a, true))
         case .showMe:
-            if let f = issue.finding, f.kind == .takeover { message = Scout.lead(f.help ?? "") } else { issue.finding.map(Self.showSettings) }
+            if let f = issue.finding, f.kind == .takeover { Scout.lead(f, in: guide) } else { issue.finding.map(Self.showSettings) }
         case .secure:
             if let h = issue.finding?.help { Scout.open(h) }
             finish(issue, action, "Change your password there.")
@@ -600,6 +602,7 @@ final class Engine: ObservableObject {
 
     private func finish(_ issue: Issue, _ action: Action, _ said: String?) {
         issues.removeAll { $0.id == issue.id }
+        guide.close(for: issue.id)
         onOver?(issue.id)
         if let said { message = said }
         queue.async {
